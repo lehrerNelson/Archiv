@@ -5,7 +5,8 @@
  * atualiza os horarios de acesso e/ou modificacao dos existentes.
  *
  * -u, --union   acrescenta o conteudo do segundo arquivo em diante
- *               ao fim do primeiro, que permanece no topo, intacto.
+ *               ao fim do primeiro, que permanece no topo, intacto;
+ *               cada conteudo acrescentado comeca em nova linha.
  * -i, --insert  insere "Via Lactea", de Olavo Bilac, no inicio de
  *               cada arquivo nomeado (o conteudo anterior vem depois).
  * -P, --Poem    imprime "Via Lactea" (tambem --poem).
@@ -73,7 +74,8 @@ static void uso(FILE *saida)
         "Opcoes:\n"
         "  -u, --union      uniao: acrescenta o conteudo do SEGUNDO arquivo\n"
         "                   em diante ao fim do PRIMEIRO, na ordem dada; o\n"
-        "                   conteudo original do PRIMEIRO fica no topo\n"
+        "                   conteudo original do PRIMEIRO fica no topo; cada\n"
+        "                   conteudo acrescentado comeca em nova linha\n"
         "  -i, --insert     insere o poema no inicio de cada ARQUIVO\n"
         "  -P, --Poem       imprime \"Via Lactea\", de Olavo Bilac\n"
         "                   (tambem --poem); -iP imprime e insere\n"
@@ -120,7 +122,11 @@ static void manual(void)
 "       Uniao (-u, --union)\n"
 "              archiv -u primeiro.txt segundo.txt [terceiro...]\n"
 "              Acrescenta o conteudo do segundo arquivo em diante, na\n"
-"              ordem dada e sem nenhum separador, ao fim do primeiro. O\n"
+"              ordem dada, ao fim do primeiro. Cada conteudo acrescentado\n"
+"              comeca em nova linha: se o que ja esta no arquivo nao\n"
+"              terminar com quebra de linha, uma e inserida antes do\n"
+"              conteudo acrescentado (tambem entre arquivos sucessivos);\n"
+"              se ja terminar, nenhuma linha em branco e criada. O\n"
 "              conteudo original do primeiro permanece no topo, intacto,\n"
 "              e os demais arquivos nao sao alterados. Exige pelo menos\n"
 "              dois arquivos. Se o primeiro nao existir, ele e criado,\n"
@@ -380,9 +386,13 @@ static int tocar(const char *caminho, const struct opcoes *op)
 }
 
 /*
- * Uniao (-u, --union): acrescenta, na ordem dada e sem separador,
+ * Uniao (-u, --union): acrescenta, na ordem dada,
  * o conteudo de cada arquivo de `fontes` ao fim de `primeiro`.
  * O conteudo original de `primeiro` permanece no topo, intacto;
+ * cada conteudo acrescentado comeca em nova linha: uma quebra
+ * de linha e inserida antes dele se o destino, ou a fonte
+ * anterior, nao terminar com uma (sem criar linha em branco se
+ * ja terminar; arquivos vazios nao inserem nada).
  * as fontes nao sao alteradas. Se `primeiro` nao existir, ele e
  * criado (salvo com -c/--no-create). Uma fonte que seja o proprio
  * `primeiro` e recusada, para o arquivo nao crescer sem fim.
@@ -392,6 +402,8 @@ static int unir(const char *primeiro, char **fontes, int nfontes,
 {
     struct stat st_destino;
     int destino;
+    bool tem_conteudo = false;
+    char ultimo_byte = '\n';
     int estado = 0;
 
     if (stat(primeiro, &st_destino) != 0) {
@@ -406,7 +418,7 @@ static int unir(const char *primeiro, char **fontes, int nfontes,
         }
     }
 
-    destino = open(primeiro, O_WRONLY | O_CREAT | O_APPEND, 0666);
+    destino = open(primeiro, O_RDWR | O_CREAT | O_APPEND, 0666);
     if (destino < 0) {
         perror(primeiro);
         return 1;
@@ -417,9 +429,19 @@ static int unir(const char *primeiro, char **fontes, int nfontes,
         return 1;
     }
 
+    if (st_destino.st_size > 0) {
+        if (pread(destino, &ultimo_byte, 1, st_destino.st_size - 1) != 1) {
+            perror(primeiro);
+            close(destino);
+            return 1;
+        }
+        tem_conteudo = true;
+    }
+
     for (int i = 0; i < nfontes; i++) {
         struct stat st_fonte;
         char buffer[8192];
+        bool primeiro_trecho = true;
         ssize_t lidos;
         int origem = open(fontes[i], O_RDONLY);
 
@@ -445,6 +467,15 @@ static int unir(const char *primeiro, char **fontes, int nfontes,
         }
 
         while ((lidos = read(origem, buffer, sizeof buffer)) > 0) {
+            if (primeiro_trecho && tem_conteudo && ultimo_byte != '\n' &&
+                !escrever_tudo(destino, "\n", 1)) {
+                perror(primeiro);
+                estado = 1;
+                break;
+            }
+            primeiro_trecho = false;
+            ultimo_byte = buffer[lidos - 1];
+            tem_conteudo = true;
             if (!escrever_tudo(destino, buffer, (size_t)lidos)) {
                 perror(primeiro);
                 estado = 1;
@@ -571,7 +602,7 @@ int main(int argc, char **argv)
                 manual();
                 return 0;
             } else if (strcmp(arg, "--version") == 0) {
-                puts("archiv 1.2");
+                puts("archiv 1.3");
                 return 0;
             } else if (strcmp(arg, "--union") == 0) {
                 op.uniao = true;
