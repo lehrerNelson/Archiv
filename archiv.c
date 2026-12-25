@@ -1,18 +1,22 @@
 /*
- * archiv - um touch escrito em C
+ * archiv - um touch escrito em C, com uniao, insercao e poema
  *
- * Cria arquivos vazios, se nao existirem, e atualiza os horarios
- * de acesso e/ou modificacao de arquivos existentes.
+ * Padrao (touch): cria arquivos vazios, se nao existirem, e
+ * atualiza os horarios de acesso e/ou modificacao dos existentes.
  *
- * A flag -iP imprime "Via Lactea", soneto de Olavo Bilac
- * (1865-1918, obra em dominio publico).
- *
- * A flag -u (uniao) acrescenta o conteudo do segundo arquivo em
- * diante ao fim do primeiro, que permanece no topo, intacto.
+ * -u, --union   acrescenta o conteudo do segundo arquivo em diante
+ *               ao fim do primeiro, que permanece no topo, intacto.
+ * -i, --insert  insere "Via Lactea", de Olavo Bilac, no inicio de
+ *               cada arquivo nomeado (o conteudo anterior vem depois).
+ * -P, --Poem    imprime "Via Lactea" (tambem --poem).
+ * -iP           imprime o poema e, havendo arquivos, insere-o neles;
+ *               sem arquivos, apenas imprime o poema.
+ * -m, --man     mostra a pagina de manual (tambem --manual, -h, --help).
  *
  * Uso: archiv [OPCOES] ARQUIVO...
- *      archiv -iP
  *      archiv -u PRIMEIRO SEGUNDO [TERCEIRO...]
+ *      archiv -iP [ARQUIVO...]
+ *      archiv --man
  */
 #define _POSIX_C_SOURCE 200809L
 
@@ -29,54 +33,194 @@
 
 static const char *programa = "archiv";
 
+/* "Via Lactea", soneto de Olavo Bilac (1865-1918, dominio publico). */
+static const char poema[] =
+    "Via Lactea\n"
+    "Olavo Bilac\n"
+    "\n"
+    "Ora (direis) ouvir estrelas! Certo\n"
+    "Perdeste o senso! E eu vos direi, no entanto,\n"
+    "Que, para ouvi-las, muita vez desperto\n"
+    "E abro as janelas, palido de espanto...\n"
+    "\n"
+    "E conversamos toda a noite, enquanto\n"
+    "A Via Lactea, como um palio aberto,\n"
+    "Cintila. E, ao vir do sol, saudoso e em pranto,\n"
+    "Inda as procuro pelo ceu deserto.\n"
+    "\n"
+    "Direis agora: \"Tresloucado amigo!\n"
+    "Que conversas com elas? Que sentido\n"
+    "Tem o que dizem, quando estao contigo?\"\n"
+    "\n"
+    "E eu vos direi: \"Amai para entende-las!\n"
+    "Pois so quem ama pode ter ouvido\n"
+    "Capaz de ouvir e de entender estrelas.\"\n";
+
 static void imprimir_poema(void)
 {
-    puts("Via Lactea");
-    puts("Olavo Bilac");
-    puts("");
-    puts("Ora (direis) ouvir estrelas! Certo");
-    puts("Perdeste o senso! E eu vos direi, no entanto,");
-    puts("Que, para ouvi-las, muita vez desperto");
-    puts("E abro as janelas, palido de espanto...");
-    puts("");
-    puts("E conversamos toda a noite, enquanto");
-    puts("A Via Lactea, como um palio aberto,");
-    puts("Cintila. E, ao vir do sol, saudoso e em pranto,");
-    puts("Inda as procuro pelo ceu deserto.");
-    puts("");
-    puts("Direis agora: \"Tresloucado amigo!");
-    puts("Que conversas com elas? Que sentido");
-    puts("Tem o que dizem, quando estao contigo?\"");
-    puts("");
-    puts("E eu vos direi: \"Amai para entende-las!");
-    puts("Pois so quem ama pode ter ouvido");
-    puts("Capaz de ouvir e de entender estrelas.\"");
+    fputs(poema, stdout);
 }
 
 static void uso(FILE *saida)
 {
     fprintf(saida,
-        "Uso: %s [OPCOES] ARQUIVO...\n"
-        "     %s -iP\n"
-        "     %s -u PRIMEIRO SEGUNDO [TERCEIRO...]\n\n"
-        "Cria cada ARQUIVO, se nao existir, e atualiza seus horarios\n"
-        "de acesso e modificacao para o instante atual.\n\n"
+        "Uso: %s [OPCOES] ARQUIVO...          (touch, o padrao)\n"
+        "     %s -u PRIMEIRO SEGUNDO [TERCEIRO...]\n"
+        "     %s -iP [ARQUIVO...]\n"
+        "     %s --man\n\n"
+        "Sem -u nem -i, cria cada ARQUIVO, se nao existir, e atualiza\n"
+        "seus horarios de acesso e modificacao para o instante atual.\n\n"
         "Opcoes:\n"
-        "  -a               altera apenas o horario de acesso\n"
-        "  -c, --no-create  nao cria arquivo algum\n"
-        "  -m               altera apenas o horario de modificacao\n"
-        "  -r ARQUIVO       usa os horarios de ARQUIVO como referencia\n"
-        "  -t STAMP         usa [[CC]AA]MMDDhhmm[.ss] em vez do instante atual\n"
         "  -u, --union      uniao: acrescenta o conteudo do SEGUNDO arquivo\n"
         "                   em diante ao fim do PRIMEIRO, na ordem dada; o\n"
-        "                   conteudo original do PRIMEIRO fica no topo,\n"
-        "                   intacto, e os demais arquivos nao sao alterados\n"
-        "  -iP, --poem      imprime \"Via Lactea\", de Olavo Bilac; sem\n"
-        "                   arquivos, imprime o poema e termina\n"
-        "  -h, --help       mostra esta ajuda e termina\n"
+        "                   conteudo original do PRIMEIRO fica no topo\n"
+        "  -i, --insert     insere o poema no inicio de cada ARQUIVO\n"
+        "  -P, --Poem       imprime \"Via Lactea\", de Olavo Bilac\n"
+        "                   (tambem --poem); -iP imprime e insere\n"
+        "  -m, --man        mostra a pagina de manual e termina\n"
+        "                   (tambem --manual, -h e --help)\n"
+        "  -a, --access-only        altera apenas o horario de acesso\n"
+        "      --modification-only  altera apenas o horario de modificacao\n"
+        "  -c, --no-create  nao cria arquivo algum\n"
+        "  -r, --reference=ARQUIVO  usa os horarios de ARQUIVO\n"
+        "  -t, --time=STAMP usa [[CC]AA]MMDDhhmm[.ss] (hora local)\n"
+        "      --touch      modo touch explicito (e o padrao)\n"
         "      --version    mostra a versao e termina\n"
         "  --               encerra a leitura de opcoes\n",
-        programa, programa, programa);
+        programa, programa, programa, programa);
+}
+
+static void manual(void)
+{
+    printf(
+"ARCHIV(1)                    Manual do archiv                   ARCHIV(1)\n"
+"\n"
+"NOME\n"
+"       archiv - touch em C, com uniao de arquivos e um poema\n"
+"\n"
+"SINOPSE\n"
+"       archiv [OPCOES] ARQUIVO...\n"
+"       archiv -u|--union PRIMEIRO SEGUNDO [TERCEIRO...]\n"
+"       archiv -i|--insert ARQUIVO...\n"
+"       archiv -P|--Poem [ARQUIVO...]\n"
+"       archiv -iP [ARQUIVO...]\n"
+"       archiv -m|--man\n"
+"\n"
+"DESCRICAO\n"
+"       O archiv tem tres modos, alem do poema e deste manual. As opcoes\n"
+"       vem antes dos nomes de arquivos; use -- para nomes que comecam\n"
+"       com hifen. As opcoes curtas podem ser combinadas (por exemplo,\n"
+"       -iP e -cu).\n"
+"\n"
+"       Touch (o padrao, sem -u nem -i; tambem --touch)\n"
+"              Cria cada ARQUIVO vazio, se nao existir, e atualiza os\n"
+"              horarios de acesso e de modificacao dos arquivos para o\n"
+"              instante atual. O conteudo nunca e alterado neste modo.\n"
+"\n"
+"       Uniao (-u, --union)\n"
+"              archiv -u primeiro.txt segundo.txt [terceiro...]\n"
+"              Acrescenta o conteudo do segundo arquivo em diante, na\n"
+"              ordem dada e sem nenhum separador, ao fim do primeiro. O\n"
+"              conteudo original do primeiro permanece no topo, intacto,\n"
+"              e os demais arquivos nao sao alterados. Exige pelo menos\n"
+"              dois arquivos. Se o primeiro nao existir, ele e criado,\n"
+"              salvo com -c/--no-create. Listar o proprio primeiro entre\n"
+"              os arquivos a acrescentar e recusado, para ele nao crescer\n"
+"              sem fim; os outros ainda sao acrescentados.\n"
+"\n"
+"       Insercao do poema (-i, --insert)\n"
+"              Insere \"Via Lactea\", de Olavo Bilac, no inicio de cada\n"
+"              ARQUIVO, seguido de uma linha em branco e do conteudo que\n"
+"              o arquivo ja tinha. Arquivos inexistentes sao criados\n"
+"              contendo so o poema, salvo com -c/--no-create, que os\n"
+"              ignora. Sem arquivos, -i apenas imprime o poema.\n"
+"\n"
+"OPCOES\n"
+"       -u, --union\n"
+"              Modo de uniao, descrito acima. Nao pode ser combinado\n"
+"              com -i/--insert.\n"
+"\n"
+"       -i, --insert\n"
+"              Insere o poema no inicio de cada arquivo nomeado.\n"
+"\n"
+"       -P, --Poem, --poem\n"
+"              Imprime \"Via Lactea\", soneto de Olavo Bilac\n"
+"              (1865-1918, obra em dominio publico). Com arquivos e sem\n"
+"              -i nem -u, imprime o poema e faz o touch dos arquivos.\n"
+"\n"
+"       -iP    As duas letras juntas: imprime o poema e, havendo\n"
+"              arquivos, insere-o no inicio de cada um. Sem arquivos,\n"
+"              apenas imprime o poema. Equivale a --insert --Poem.\n"
+"\n"
+"       -m, --man, --manual, -h, --help\n"
+"              Mostra esta pagina de manual e termina. Atenção: -m e o\n"
+"              manual; para alterar so o horario de modificacao, use\n"
+"              --modification-only.\n"
+"\n"
+"       -a, --access-only\n"
+"              No modo touch, altera apenas o horario de acesso.\n"
+"\n"
+"       --modification-only\n"
+"              No modo touch, altera apenas o horario de modificacao.\n"
+"\n"
+"       -c, --no-create\n"
+"              Nao cria arquivo algum. No touch e na insercao, arquivos\n"
+"              inexistentes sao ignorados; na uniao, se o primeiro nao\n"
+"              existir, a uniao e recusada.\n"
+"\n"
+"       -r ARQUIVO, --reference=ARQUIVO, --reference ARQUIVO\n"
+"              No modo touch, usa os horarios de acesso e modificacao\n"
+"              de ARQUIVO em vez do instante atual.\n"
+"\n"
+"       -t STAMP, --time=STAMP, --time STAMP\n"
+"              No modo touch, usa STAMP, no formato [[CC]AA]MMDDhhmm[.ss]\n"
+"              em hora local, em vez do instante atual. Anos de dois\n"
+"              digitos de 69 a 99 sao 19xx; de 00 a 68, 20xx.\n"
+"\n"
+"       --touch\n"
+"              Modo touch explicito; e o comportamento padrao.\n"
+"\n"
+"       --version\n"
+"              Mostra a versao e termina.\n"
+"\n"
+"       --     Encerra a leitura de opcoes.\n"
+"\n"
+"EXEMPLOS\n"
+"       archiv nota.txt\n"
+"              Cria nota.txt, se nao existir; atualiza seus horarios.\n"
+"\n"
+"       archiv -u primeiro.txt segundo.txt terceiro.txt\n"
+"              primeiro.txt passa a conter o seu conteudo original,\n"
+"              seguido do de segundo.txt e do de terceiro.txt.\n"
+"\n"
+"       archiv --union primeiro.txt segundo.txt\n"
+"              O mesmo, com a forma longa.\n"
+"\n"
+"       archiv -i nota.txt        (ou: archiv --insert nota.txt)\n"
+"              Insere o poema no inicio de nota.txt.\n"
+"\n"
+"       archiv -P                 (ou: archiv --Poem)\n"
+"              Imprime o poema.\n"
+"\n"
+"       archiv -iP nota.txt\n"
+"              Imprime o poema e insere-o no inicio de nota.txt.\n"
+"\n"
+"       archiv -t 202612252041 nota.txt\n"
+"              Fixa os horarios de nota.txt nessa data e hora.\n"
+"\n"
+"       archiv --man              (ou: archiv -m)\n"
+"              Mostra esta pagina.\n"
+"\n"
+"CODIGOS DE SAIDA\n"
+"       0 em caso de sucesso; 1 se algum arquivo falhar (os demais ainda\n"
+"       sao processados); 2 para uso incorreto, como opcao desconhecida\n"
+"       ou -u com menos de dois arquivos.\n"
+"\n"
+"VEJA TAMBEM\n"
+"       touch(1), cat(1)\n"
+"\n"
+"       \"Amai para entende-las! Pois so quem ama pode ter ouvido capaz\n"
+"       de ouvir e de entender estrelas.\" - Olavo Bilac\n");
 }
 
 static int dois_digitos(const char *s)
@@ -141,11 +285,52 @@ struct opcoes {
     bool nao_criar;
     bool poema;
     bool uniao;
+    bool inserir;
     bool tem_referencia;
     bool tem_stamp;
     struct timespec referencia[2];
     time_t stamp;
 };
+
+static bool definir_referencia(struct opcoes *op, const char *valor)
+{
+    struct stat st;
+    if (stat(valor, &st) != 0) {
+        perror(valor);
+        return false;
+    }
+    op->referencia[0] = st.st_atim;
+    op->referencia[1] = st.st_mtim;
+    op->tem_referencia = true;
+    op->tem_stamp = false;
+    return true;
+}
+
+static bool definir_stamp(struct opcoes *op, const char *valor)
+{
+    if (!analisar_stamp(valor, &op->stamp)) {
+        fprintf(stderr, "%s: data invalida: %s\n", programa, valor);
+        return false;
+    }
+    op->tem_stamp = true;
+    op->tem_referencia = false;
+    return true;
+}
+
+static bool escrever_tudo(int fd, const char *dados, size_t tamanho)
+{
+    while (tamanho > 0) {
+        ssize_t n = write(fd, dados, tamanho);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            return false;
+        }
+        dados += n;
+        tamanho -= (size_t)n;
+    }
+    return true;
+}
 
 static int tocar(const char *caminho, const struct opcoes *op)
 {
@@ -195,7 +380,7 @@ static int tocar(const char *caminho, const struct opcoes *op)
 }
 
 /*
- * Uniao (-u): acrescenta, na ordem dada e sem nenhum separador,
+ * Uniao (-u, --union): acrescenta, na ordem dada e sem separador,
  * o conteudo de cada arquivo de `fontes` ao fim de `primeiro`.
  * O conteudo original de `primeiro` permanece no topo, intacto;
  * as fontes nao sao alteradas. Se `primeiro` nao existir, ele e
@@ -260,21 +445,11 @@ static int unir(const char *primeiro, char **fontes, int nfontes,
         }
 
         while ((lidos = read(origem, buffer, sizeof buffer)) > 0) {
-            ssize_t escritos = 0;
-            while (escritos < lidos) {
-                ssize_t n = write(destino, buffer + escritos,
-                                  (size_t)(lidos - escritos));
-                if (n < 0) {
-                    if (errno == EINTR)
-                        continue;
-                    perror(primeiro);
-                    estado = 1;
-                    break;
-                }
-                escritos += n;
-            }
-            if (estado != 0)
+            if (!escrever_tudo(destino, buffer, (size_t)lidos)) {
+                perror(primeiro);
+                estado = 1;
                 break;
+            }
         }
         if (lidos < 0) {
             perror(fontes[i]);
@@ -288,6 +463,77 @@ static int unir(const char *primeiro, char **fontes, int nfontes,
         estado = 1;
     }
     return estado;
+}
+
+/*
+ * Insercao (-i, --insert): poe o poema no inicio do arquivo,
+ * seguido de uma linha em branco e do conteudo anterior. O
+ * conteudo anterior e lido por inteiro antes de reescrever.
+ */
+static int inserir_poema(const char *caminho, bool nao_criar)
+{
+    char *antigo = NULL;
+    size_t tamanho = 0;
+    size_t capacidade = 0;
+    int fd = open(caminho, O_RDONLY);
+    bool ok;
+
+    if (fd < 0) {
+        if (errno != ENOENT) {
+            perror(caminho);
+            return 1;
+        }
+        if (nao_criar)
+            return 0;
+    } else {
+        for (;;) {
+            ssize_t lidos;
+            if (tamanho == capacidade) {
+                size_t nova = capacidade == 0 ? 8192 : capacidade * 2;
+                char *maior = realloc(antigo, nova);
+                if (maior == NULL) {
+                    perror(caminho);
+                    free(antigo);
+                    close(fd);
+                    return 1;
+                }
+                antigo = maior;
+                capacidade = nova;
+            }
+            lidos = read(fd, antigo + tamanho, capacidade - tamanho);
+            if (lidos < 0) {
+                if (errno == EINTR)
+                    continue;
+                perror(caminho);
+                free(antigo);
+                close(fd);
+                return 1;
+            }
+            if (lidos == 0)
+                break;
+            tamanho += (size_t)lidos;
+        }
+        close(fd);
+    }
+
+    fd = open(caminho, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0) {
+        perror(caminho);
+        free(antigo);
+        return 1;
+    }
+    ok = escrever_tudo(fd, poema, strlen(poema));
+    if (ok && tamanho > 0)
+        ok = escrever_tudo(fd, "\n", 1) &&
+             escrever_tudo(fd, antigo, tamanho);
+    if (!ok)
+        perror(caminho);
+    if (close(fd) != 0) {
+        perror(caminho);
+        ok = false;
+    }
+    free(antigo);
+    return ok ? 0 : 1;
 }
 
 int main(int argc, char **argv)
@@ -312,42 +558,86 @@ int main(int argc, char **argv)
             primeiro_arquivo = i + 1;
             break;
         }
-        if (strcmp(arg, "--help") == 0) {
-            uso(stdout);
-            return 0;
-        }
-        if (strcmp(arg, "--version") == 0) {
-            puts("archiv 1.1");
-            return 0;
-        }
-        if (strcmp(arg, "--poem") == 0) {
-            op.poema = true;
-            continue;
-        }
-        if (strcmp(arg, "--union") == 0) {
-            op.uniao = true;
-            continue;
-        }
-        if (strcmp(arg, "--no-create") == 0) {
-            op.nao_criar = true;
-            continue;
-        }
+
         if (arg[1] == '-') {
-            fprintf(stderr, "%s: opcao desconhecida: %s\n", programa, arg);
-            uso(stderr);
-            return 2;
+            /* Formas longas. */
+            const char *valor = NULL;
+            bool referencia = false;
+            bool stamp = false;
+
+            if (strcmp(arg, "--man") == 0 ||
+                strcmp(arg, "--manual") == 0 ||
+                strcmp(arg, "--help") == 0) {
+                manual();
+                return 0;
+            } else if (strcmp(arg, "--version") == 0) {
+                puts("archiv 1.2");
+                return 0;
+            } else if (strcmp(arg, "--union") == 0) {
+                op.uniao = true;
+            } else if (strcmp(arg, "--insert") == 0) {
+                op.inserir = true;
+            } else if (strcmp(arg, "--Poem") == 0 ||
+                       strcmp(arg, "--poem") == 0) {
+                op.poema = true;
+            } else if (strcmp(arg, "--touch") == 0) {
+                /* Modo padrao, dito explicitamente. */
+            } else if (strcmp(arg, "--access-only") == 0) {
+                op.somente_acesso = true;
+            } else if (strcmp(arg, "--modification-only") == 0) {
+                op.somente_modificacao = true;
+            } else if (strcmp(arg, "--no-create") == 0) {
+                op.nao_criar = true;
+            } else if (strcmp(arg, "--reference") == 0) {
+                referencia = true;
+            } else if (strncmp(arg, "--reference=", 12) == 0) {
+                referencia = true;
+                valor = arg + 12;
+            } else if (strcmp(arg, "--time") == 0 ||
+                       strcmp(arg, "--timestamp") == 0) {
+                stamp = true;
+            } else if (strncmp(arg, "--time=", 7) == 0) {
+                stamp = true;
+                valor = arg + 7;
+            } else if (strncmp(arg, "--timestamp=", 12) == 0) {
+                stamp = true;
+                valor = arg + 12;
+            } else {
+                fprintf(stderr, "%s: opcao desconhecida: %s\n",
+                        programa, arg);
+                uso(stderr);
+                return 2;
+            }
+
+            if (referencia || stamp) {
+                if (valor == NULL) {
+                    if (i + 1 >= argc) {
+                        fprintf(stderr,
+                                "%s: a opcao %s exige um argumento\n",
+                                programa, arg);
+                        return 2;
+                    }
+                    valor = argv[++i];
+                }
+                if (referencia) {
+                    if (!definir_referencia(&op, valor))
+                        return 1;
+                } else if (!definir_stamp(&op, valor)) {
+                    return 2;
+                }
+            }
+            continue;
         }
 
         for (size_t j = 1; arg[j] != '\0'; j++) {
             switch (arg[j]) {
             case 'a': op.somente_acesso = true; break;
             case 'c': op.nao_criar = true; break;
-            case 'm': op.somente_modificacao = true; break;
             case 'u': op.uniao = true; break;
-            case 'h': uso(stdout); return 0;
-            /* -iP: as duas letras juntas pedem o poema. */
-            case 'i':
+            case 'i': op.inserir = true; break;
             case 'P': op.poema = true; break;
+            case 'm':
+            case 'h': manual(); return 0;
             case 'r':
             case 't': {
                 const char *valor = arg[j + 1] != '\0' ? arg + j + 1 : NULL;
@@ -360,23 +650,10 @@ int main(int argc, char **argv)
                     valor = argv[++i];
                 }
                 if (arg[j] == 'r') {
-                    struct stat st;
-                    if (stat(valor, &st) != 0) {
-                        perror(valor);
+                    if (!definir_referencia(&op, valor))
                         return 1;
-                    }
-                    op.referencia[0] = st.st_atim;
-                    op.referencia[1] = st.st_mtim;
-                    op.tem_referencia = true;
-                    op.tem_stamp = false;
-                } else {
-                    if (!analisar_stamp(valor, &op.stamp)) {
-                        fprintf(stderr, "%s: data invalida: %s\n",
-                                programa, valor);
-                        return 2;
-                    }
-                    op.tem_stamp = true;
-                    op.tem_referencia = false;
+                } else if (!definir_stamp(&op, valor)) {
+                    return 2;
                 }
                 j = strlen(arg) - 1;
                 break;
@@ -390,13 +667,20 @@ int main(int argc, char **argv)
         }
     }
 
+    if (op.uniao && op.inserir) {
+        fprintf(stderr, "%s: -u/--union e -i/--insert nao se combinam\n",
+                programa);
+        uso(stderr);
+        return 2;
+    }
+
     if (op.poema)
         imprimir_poema();
 
     if (op.uniao) {
         if (argc - primeiro_arquivo < 2) {
             fprintf(stderr,
-                    "%s: -u exige pelo menos dois arquivos: "
+                    "%s: -u/--union exige pelo menos dois arquivos: "
                     "o primeiro e um ou mais para acrescentar\n",
                     programa);
             uso(stderr);
@@ -404,6 +688,17 @@ int main(int argc, char **argv)
         }
         return unir(argv[primeiro_arquivo], argv + primeiro_arquivo + 1,
                     argc - primeiro_arquivo - 1, op.nao_criar);
+    }
+
+    if (op.inserir) {
+        if (primeiro_arquivo >= argc) {
+            if (!op.poema)
+                imprimir_poema();
+            return 0;
+        }
+        for (int i = primeiro_arquivo; i < argc; i++)
+            estado |= inserir_poema(argv[i], op.nao_criar);
+        return estado;
     }
 
     if (primeiro_arquivo >= argc) {
@@ -414,6 +709,7 @@ int main(int argc, char **argv)
         return 2;
     }
 
+    /* Padrao: touch. */
     for (int i = primeiro_arquivo; i < argc; i++)
         estado |= tocar(argv[i], &op);
 
