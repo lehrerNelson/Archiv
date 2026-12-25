@@ -67,7 +67,7 @@ As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm
 ./archiv --union primeiro.txt segundo.txt terceiro.txt quarto.txt
 ```
 
-O conteúdo de `segundo.txt`, `terceiro.txt` etc. é acrescentado, nessa ordem e sem nenhum separador, ao fim de `primeiro.txt`. O conteúdo que `primeiro.txt` já tinha permanece no topo, intacto, e os demais arquivos não são alterados. Por exemplo, se `primeiro.txt` contém `um`, `segundo.txt` contém `dois` e `terceiro.txt` contém `três` (cada um com sua quebra de linha), depois de `./archiv -u primeiro.txt segundo.txt terceiro.txt` o `primeiro.txt` passa a conter:
+O conteúdo de `segundo.txt`, `terceiro.txt` etc. é acrescentado, nessa ordem, ao fim de `primeiro.txt`, e cada conteúdo acrescentado começa em uma nova linha: se o que já está no arquivo não terminar com quebra de linha, uma é inserida antes do conteúdo acrescentado (também entre arquivos sucessivos); se já terminar, nenhuma linha em branco é criada. Arquivos vazios não inserem nada. O conteúdo que `primeiro.txt` já tinha permanece no topo, intacto, e os demais arquivos não são alterados. Por exemplo, se `primeiro.txt` contém `um`, `segundo.txt` contém `dois` e `terceiro.txt` contém `três` (cada um com sua quebra de linha), depois de `./archiv -u primeiro.txt segundo.txt terceiro.txt` o `primeiro.txt` passa a conter:
 
 ```text
 um
@@ -101,7 +101,7 @@ Na inserção, o poema vem primeiro, seguido de uma linha em branco e do conteú
 
 | Opção | Efeito |
 | --- | --- |
-| `-u`, `--union` | União: acrescenta o conteúdo do segundo arquivo em diante ao fim do primeiro, na ordem dada e sem separador. O conteúdo original do primeiro fica no topo, intacto; os demais arquivos não são alterados. Exige pelo menos dois arquivos. |
+| `-u`, `--union` | União: acrescenta o conteúdo do segundo arquivo em diante ao fim do primeiro, na ordem dada, cada um começando em nova linha (quebra inserida só se necessária, sem linha em branco extra). O conteúdo original do primeiro fica no topo, intacto; os demais arquivos não são alterados. Exige pelo menos dois arquivos. |
 | `-i`, `--insert` | Insere “Via Láctea”, de Olavo Bilac, no início de cada arquivo nomeado, antes do conteúdo anterior. Sem arquivos, apenas imprime o poema. |
 | `-P`, `--Poem`, `--poem` | Imprime “Via Láctea”. Com arquivos e sem `-i` nem `-u`, imprime o poema e faz o touch dos arquivos. |
 | `-iP` | Imprime o poema e, havendo arquivos, insere-o no início de cada um. Sem arquivos, apenas imprime o poema. Equivale a `--insert --Poem`. |
@@ -121,7 +121,7 @@ As opções `-r` e `-t` aceitam o valor colado ou separado: `-t202612252041` ou 
 
 - Arquivos novos são criados vazios, com as permissões usuais (`0666` antes da `umask`); na inserção, são criados já com o poema.
 - No modo touch, o conteúdo de arquivos existentes nunca é alterado; só os horários mudam. Sem `--access-only` nem `--modification-only`, os dois horários são atualizados.
-- No modo `-u`/`--union`, nenhum separador é inserido entre os conteúdos: o resultado é a concatenação exata, byte a byte, na ordem informada.
+- No modo `-u`/`--union`, cada conteúdo acrescentado começa em uma nova linha: uma quebra de linha é inserida antes dele apenas se o destino (ou a fonte anterior) não terminar com uma; sem linha em branco extra e sem nada para arquivos vazios.
 - Se algo falhar em um arquivo, o erro é mostrado, os demais arquivos ainda são processados e o programa termina com código de saída diferente de zero (`1` para erros de arquivo, `2` para uso incorreto, como opção desconhecida ou `-u` com menos de dois arquivos).
 
 ## O poema
