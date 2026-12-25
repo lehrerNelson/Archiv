@@ -2,9 +2,7 @@
 
 `archiv` é uma implementação do utilitário `touch` escrita em C, em um único arquivo: [`archiv.c`](archiv.c).
 
-Ele cria arquivos vazios, se ainda não existirem, e atualiza os horários de acesso e de modificação de arquivos existentes — por padrão, para o instante atual.
-
-E tem um desvio poético: a flag `-iP` imprime **“Via Láctea”**, o soneto de Olavo Bilac (1865–1918, obra em domínio público) que termina com o conselho de amar para entender as estrelas.
+Por padrão, ele cria arquivos vazios, se ainda não existirem, e atualiza os horários de acesso e de modificação de arquivos existentes. Além do touch, ele tem um modo de união de arquivos, um poema que pode ser impresso ou inserido em arquivos e uma página de manual embutida.
 
 ## Compilação
 
@@ -14,73 +12,122 @@ E tem um desvio poético: a flag `-iP` imprime **“Via Láctea”**, o soneto d
 cc -std=c11 -Wall -Wextra -O2 -o archiv archiv.c
 ```
 
+## Manual
+
+```sh
+./archiv --man   # ou: ./archiv -m
+```
+
+`--man`/`-m` (também `--manual`, `-h` e `--help`) mostra a página de manual completa do programa, documentando todas as flags: o touch padrão, `-u`/`--union`, `-i`/`--insert`, `-P`/`--Poem` e `-iP`, além das demais opções, exemplos e códigos de saída.
+
+> **Atenção:** `-m` é o manual. Para alterar só o horário de modificação no modo touch, use `--modification-only`.
+
 ## Uso
 
 ```text
-archiv [OPÇÕES] ARQUIVO...
-archiv -iP
+archiv [OPÇÕES] ARQUIVO...                    (touch, o padrão)
+archiv -u|--union PRIMEIRO SEGUNDO [TERCEIRO...]
+archiv -i|--insert ARQUIVO...
+archiv -P|--Poem [ARQUIVO...]
+archiv -iP [ARQUIVO...]
+archiv -m|--man
 ```
 
-### Exemplos
+As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm depois de `--`. As opções curtas podem ser combinadas, como em `-iP` ou `-cu`. Todas as flags têm forma longa, e as formas longas funcionam: `--union`, `--insert`, `--Poem`, `--man`, `--touch`, `--access-only`, `--modification-only`, `--no-create`, `--reference`, `--time` e `--version`.
+
+### Touch (o padrão)
 
 ```sh
 # Cria nota.txt, se não existir; se existir, atualiza seus horários
 ./archiv nota.txt
 
-# Vários arquivos de uma vez
+# Vários arquivos de uma vez (também: ./archiv --touch a.txt b.txt)
 ./archiv a.txt b.txt c.txt
 
 # Apenas o horário de acesso / apenas o de modificação
-./archiv -a nota.txt
-./archiv -m nota.txt
+./archiv -a nota.txt              # ou --access-only
+./archiv --modification-only nota.txt
 
 # Não cria o arquivo, caso ele não exista
-./archiv -c talvez.txt
+./archiv -c talvez.txt            # ou --no-create
 
 # Copia os horários de um arquivo de referência
 ./archiv -r original.txt copia.txt
+./archiv --reference=original.txt copia.txt
 
 # Usa uma data e hora específicas: [[CC]AA]MMDDhhmm[.ss]
 ./archiv -t 202612252041 nota.txt
-./archiv -t 12252041.30 nota.txt
-
-# Imprime o poema e termina (sem tocar em arquivo algum)
-./archiv -iP
-
-# Com arquivos, imprime o poema e também atualiza os arquivos
-./archiv -iP nota.txt
-
-# Nomes que começam com hífen vêm depois de --
-./archiv -- -arquivo-estranho.txt
+./archiv --time=202612252041 nota.txt
 ```
+
+### União com `-u` / `--union`
+
+```sh
+./archiv -u primeiro.txt segundo.txt
+./archiv --union primeiro.txt segundo.txt terceiro.txt quarto.txt
+```
+
+O conteúdo de `segundo.txt`, `terceiro.txt` etc. é acrescentado, nessa ordem e sem nenhum separador, ao fim de `primeiro.txt`. O conteúdo que `primeiro.txt` já tinha permanece no topo, intacto, e os demais arquivos não são alterados. Por exemplo, se `primeiro.txt` contém `um`, `segundo.txt` contém `dois` e `terceiro.txt` contém `três` (cada um com sua quebra de linha), depois de `./archiv -u primeiro.txt segundo.txt terceiro.txt` o `primeiro.txt` passa a conter:
+
+```text
+um
+dois
+três
+```
+
+Se `primeiro.txt` ainda não existir, ele é criado (salvo com `-c`/`--no-create`, que faz o programa recusar a união). É preciso informar pelo menos dois arquivos. Listar o próprio `primeiro.txt` entre os arquivos a acrescentar é recusado, para o arquivo não crescer sem fim; os outros arquivos da lista ainda são acrescentados.
+
+### O poema: `-P` / `--Poem`, `-i` / `--insert` e `-iP`
+
+O poema é **“Via Láctea”**, o soneto de Olavo Bilac (1865–1918, obra em domínio público) que termina com o conselho de amar para entender as estrelas.
+
+```sh
+# Imprime o poema e termina
+./archiv -P          # ou: ./archiv --Poem   (também --poem)
+
+# Insere o poema no início de nota.txt, antes do conteúdo que ela já tinha
+./archiv -i nota.txt        # ou: ./archiv --insert nota.txt
+
+# Imprime o poema e também o insere no início de nota.txt
+./archiv -iP nota.txt       # equivale a: ./archiv --insert --Poem nota.txt
+
+# Sem arquivos, -iP apenas imprime o poema
+./archiv -iP
+```
+
+Na inserção, o poema vem primeiro, seguido de uma linha em branco e do conteúdo anterior do arquivo. Arquivos inexistentes são criados contendo só o poema, salvo com `-c`/`--no-create`, que os ignora. Sem arquivos, `-i`/`--insert` apenas imprime o poema. Com arquivos e sem `-i` nem `-u`, `-P`/`--Poem` imprime o poema e faz o touch dos arquivos. `-u`/`--union` e `-i`/`--insert` não podem ser combinados.
 
 ## Opções
 
 | Opção | Efeito |
 | --- | --- |
-| `-a` | Altera apenas o horário de acesso. |
-| `-c`, `--no-create` | Não cria arquivo algum; arquivos inexistentes são ignorados. |
-| `-m` | Altera apenas o horário de modificação. |
-| `-r ARQUIVO` | Usa os horários de acesso e modificação de `ARQUIVO` como referência. |
-| `-t STAMP` | Usa `[[CC]AA]MMDDhhmm[.ss]` (hora local) em vez do instante atual. Anos de dois dígitos de 69 a 99 são lidos como 19xx; de 00 a 68, como 20xx. |
-| `-iP`, `--poem` | Imprime “Via Láctea”, de Olavo Bilac. Sem arquivos, imprime o poema e termina; com arquivos, imprime o poema e atualiza os arquivos. |
-| `-h`, `--help` | Mostra a ajuda e termina. |
+| `-u`, `--union` | União: acrescenta o conteúdo do segundo arquivo em diante ao fim do primeiro, na ordem dada e sem separador. O conteúdo original do primeiro fica no topo, intacto; os demais arquivos não são alterados. Exige pelo menos dois arquivos. |
+| `-i`, `--insert` | Insere “Via Láctea”, de Olavo Bilac, no início de cada arquivo nomeado, antes do conteúdo anterior. Sem arquivos, apenas imprime o poema. |
+| `-P`, `--Poem`, `--poem` | Imprime “Via Láctea”. Com arquivos e sem `-i` nem `-u`, imprime o poema e faz o touch dos arquivos. |
+| `-iP` | Imprime o poema e, havendo arquivos, insere-o no início de cada um. Sem arquivos, apenas imprime o poema. Equivale a `--insert --Poem`. |
+| `-m`, `--man`, `--manual`, `-h`, `--help` | Mostra a página de manual completa e termina. |
+| `--touch` | Modo touch explícito; é o comportamento padrão. |
+| `-a`, `--access-only` | No modo touch, altera apenas o horário de acesso. |
+| `--modification-only` | No modo touch, altera apenas o horário de modificação. |
+| `-c`, `--no-create` | Não cria arquivo algum. No touch e na inserção, arquivos inexistentes são ignorados; na união, se o primeiro não existir, a união é recusada. |
+| `-r ARQUIVO`, `--reference=ARQUIVO`, `--reference ARQUIVO` | No modo touch, usa os horários de acesso e modificação de `ARQUIVO` como referência. |
+| `-t STAMP`, `--time=STAMP`, `--time STAMP` | No modo touch, usa `[[CC]AA]MMDDhhmm[.ss]` (hora local) em vez do instante atual. Anos de dois dígitos de 69 a 99 são lidos como 19xx; de 00 a 68, como 20xx. |
 | `--version` | Mostra a versão e termina. |
 | `--` | Encerra a leitura de opções; o restante são nomes de arquivos. |
 
-As opções curtas podem ser combinadas, como em `-am` ou no próprio `-iP`. As opções `-r` e `-t` aceitam o valor colado ou separado: `-t202612252041` ou `-t 202612252041`.
+As opções `-r` e `-t` aceitam o valor colado ou separado: `-t202612252041` ou `-t 202612252041`; nas formas longas, `--time=202612252041` ou `--time 202612252041`.
 
 ## Comportamento
 
-- Arquivos novos são criados vazios, com as permissões usuais (`0666` antes da `umask`).
-- O conteúdo de arquivos existentes nunca é alterado; só os horários mudam.
-- Sem `-a` nem `-m`, os dois horários são atualizados. Com `-a` e `-m` juntos, também.
-- Se algo falhar em um arquivo, o erro é mostrado, os demais arquivos ainda são processados e o programa termina com código de saída diferente de zero (`1` para erros de arquivo, `2` para uso incorreto).
+- Arquivos novos são criados vazios, com as permissões usuais (`0666` antes da `umask`); na inserção, são criados já com o poema.
+- No modo touch, o conteúdo de arquivos existentes nunca é alterado; só os horários mudam. Sem `--access-only` nem `--modification-only`, os dois horários são atualizados.
+- No modo `-u`/`--union`, nenhum separador é inserido entre os conteúdos: o resultado é a concatenação exata, byte a byte, na ordem informada.
+- Se algo falhar em um arquivo, o erro é mostrado, os demais arquivos ainda são processados e o programa termina com código de saída diferente de zero (`1` para erros de arquivo, `2` para uso incorreto, como opção desconhecida ou `-u` com menos de dois arquivos).
 
 ## O poema
 
 ```sh
-$ ./archiv -iP
+$ ./archiv --Poem
 Via Lactea
 Olavo Bilac
 
