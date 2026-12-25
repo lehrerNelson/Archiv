@@ -7,8 +7,12 @@
  * A flag -iP imprime "Via Lactea", soneto de Olavo Bilac
  * (1865-1918, obra em dominio publico).
  *
+ * A flag -u (uniao) acrescenta o conteudo do segundo arquivo em
+ * diante ao fim do primeiro, que permanece no topo, intacto.
+ *
  * Uso: archiv [OPCOES] ARQUIVO...
  *      archiv -iP
+ *      archiv -u PRIMEIRO SEGUNDO [TERCEIRO...]
  */
 #define _POSIX_C_SOURCE 200809L
 
@@ -53,7 +57,8 @@ static void uso(FILE *saida)
 {
     fprintf(saida,
         "Uso: %s [OPCOES] ARQUIVO...\n"
-        "     %s -iP\n\n"
+        "     %s -iP\n"
+        "     %s -u PRIMEIRO SEGUNDO [TERCEIRO...]\n\n"
         "Cria cada ARQUIVO, se nao existir, e atualiza seus horarios\n"
         "de acesso e modificacao para o instante atual.\n\n"
         "Opcoes:\n"
@@ -62,12 +67,16 @@ static void uso(FILE *saida)
         "  -m               altera apenas o horario de modificacao\n"
         "  -r ARQUIVO       usa os horarios de ARQUIVO como referencia\n"
         "  -t STAMP         usa [[CC]AA]MMDDhhmm[.ss] em vez do instante atual\n"
+        "  -u, --union      uniao: acrescenta o conteudo do SEGUNDO arquivo\n"
+        "                   em diante ao fim do PRIMEIRO, na ordem dada; o\n"
+        "                   conteudo original do PRIMEIRO fica no topo,\n"
+        "                   intacto, e os demais arquivos nao sao alterados\n"
         "  -iP, --poem      imprime \"Via Lactea\", de Olavo Bilac; sem\n"
         "                   arquivos, imprime o poema e termina\n"
         "  -h, --help       mostra esta ajuda e termina\n"
         "      --version    mostra a versao e termina\n"
         "  --               encerra a leitura de opcoes\n",
-        programa, programa);
+        programa, programa, programa);
 }
 
 static int dois_digitos(const char *s)
@@ -131,6 +140,7 @@ struct opcoes {
     bool somente_modificacao;
     bool nao_criar;
     bool poema;
+    bool uniao;
     bool tem_referencia;
     bool tem_stamp;
     struct timespec referencia[2];
@@ -184,6 +194,102 @@ static int tocar(const char *caminho, const struct opcoes *op)
     return 0;
 }
 
+/*
+ * Uniao (-u): acrescenta, na ordem dada e sem nenhum separador,
+ * o conteudo de cada arquivo de `fontes` ao fim de `primeiro`.
+ * O conteudo original de `primeiro` permanece no topo, intacto;
+ * as fontes nao sao alteradas. Se `primeiro` nao existir, ele e
+ * criado (salvo com -c/--no-create). Uma fonte que seja o proprio
+ * `primeiro` e recusada, para o arquivo nao crescer sem fim.
+ */
+static int unir(const char *primeiro, char **fontes, int nfontes,
+                bool nao_criar)
+{
+    struct stat st_destino;
+    int destino;
+    int estado = 0;
+
+    if (stat(primeiro, &st_destino) != 0) {
+        if (errno != ENOENT) {
+            perror(primeiro);
+            return 1;
+        }
+        if (nao_criar) {
+            fprintf(stderr, "%s: %s nao existe e -c impede cria-lo\n",
+                    programa, primeiro);
+            return 1;
+        }
+    }
+
+    destino = open(primeiro, O_WRONLY | O_CREAT | O_APPEND, 0666);
+    if (destino < 0) {
+        perror(primeiro);
+        return 1;
+    }
+    if (fstat(destino, &st_destino) != 0) {
+        perror(primeiro);
+        close(destino);
+        return 1;
+    }
+
+    for (int i = 0; i < nfontes; i++) {
+        struct stat st_fonte;
+        char buffer[8192];
+        ssize_t lidos;
+        int origem = open(fontes[i], O_RDONLY);
+
+        if (origem < 0) {
+            perror(fontes[i]);
+            estado = 1;
+            continue;
+        }
+        if (fstat(origem, &st_fonte) != 0) {
+            perror(fontes[i]);
+            estado = 1;
+            close(origem);
+            continue;
+        }
+        if (st_fonte.st_dev == st_destino.st_dev &&
+            st_fonte.st_ino == st_destino.st_ino) {
+            fprintf(stderr,
+                    "%s: %s e o proprio arquivo de destino; ignorado\n",
+                    programa, fontes[i]);
+            estado = 1;
+            close(origem);
+            continue;
+        }
+
+        while ((lidos = read(origem, buffer, sizeof buffer)) > 0) {
+            ssize_t escritos = 0;
+            while (escritos < lidos) {
+                ssize_t n = write(destino, buffer + escritos,
+                                  (size_t)(lidos - escritos));
+                if (n < 0) {
+                    if (errno == EINTR)
+                        continue;
+                    perror(primeiro);
+                    estado = 1;
+                    break;
+                }
+                escritos += n;
+            }
+            if (estado != 0)
+                break;
+        }
+        if (lidos < 0) {
+            perror(fontes[i]);
+            estado = 1;
+        }
+        close(origem);
+    }
+
+    if (close(destino) != 0) {
+        perror(primeiro);
+        estado = 1;
+    }
+    return estado;
+}
+
 int main(int argc, char **argv)
 {
     struct opcoes op = {0};
@@ -211,11 +317,15 @@ int main(int argc, char **argv)
             return 0;
         }
         if (strcmp(arg, "--version") == 0) {
-            puts("archiv 1.0");
+            puts("archiv 1.1");
             return 0;
         }
         if (strcmp(arg, "--poem") == 0) {
             op.poema = true;
+            continue;
+        }
+        if (strcmp(arg, "--union") == 0) {
+            op.uniao = true;
             continue;
         }
         if (strcmp(arg, "--no-create") == 0) {
@@ -233,6 +343,7 @@ int main(int argc, char **argv)
             case 'a': op.somente_acesso = true; break;
             case 'c': op.nao_criar = true; break;
             case 'm': op.somente_modificacao = true; break;
+            case 'u': op.uniao = true; break;
             case 'h': uso(stdout); return 0;
             /* -iP: as duas letras juntas pedem o poema. */
             case 'i':
@@ -281,6 +392,19 @@ int main(int argc, char **argv)
 
     if (op.poema)
         imprimir_poema();
+
+    if (op.uniao) {
+        if (argc - primeiro_arquivo < 2) {
+            fprintf(stderr,
+                    "%s: -u exige pelo menos dois arquivos: "
+                    "o primeiro e um ou mais para acrescentar\n",
+                    programa);
+            uso(stderr);
+            return 2;
+        }
+        return unir(argv[primeiro_arquivo], argv + primeiro_arquivo + 1,
+                    argc - primeiro_arquivo - 1, op.nao_criar);
+    }
 
     if (primeiro_arquivo >= argc) {
         if (op.poema)
