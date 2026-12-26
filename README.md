@@ -32,7 +32,7 @@ archiv -d|--decript ARQUIVO.zip SENHA
 archiv -i|--insert ARQUIVO...
 archiv -P|--Poem [ARQUIVO...]
 archiv -iP [ARQUIVO...]
-archiv -t|--tora SKIP [SAIDA]
+archiv -t|--tora SKIP [--all] [SAIDA]
 archiv -m|--man
 ```
 
@@ -66,12 +66,14 @@ As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm
 ### Torá com `-t`/`--tora`
 
 ```sh
-# Destaca no terminal uma a cada 50 letras da Torá
+# Só as letras puladas, lado a lado (72 por linha), destacadas no terminal
 ./archiv -t 50
 ./archiv --tora 50
-# SKIP negativo conta a partir do fim; SAIDA opcional grava
+# SKIP negativo começa na última letra e volta; SAIDA opcional grava
 # também uma cópia simples (sem cores) em arquivo
 ./archiv --tora=-50 tora.txt
+# --all imprime todas as letras, destacando uma a cada SKIP
+./archiv --tora 50 --all
 ```
 
 As letras da Torá (Gênesis a Deuteronômio, texto consonantal do Westminster Leningrad Codex, sem vogais, cantilação, espaços ou pontuação: 304.850 letras) ficam embutidas no programa, em `tora.h`. A saída tem linhas de `|SKIP|` letras quando isso cabe no terminal, de modo que as letras destacadas (em cores ANSI, só no terminal) formam uma coluna; redirecionada ou gravada em `SAIDA`, a saída sai sem cores. Durante a impressão, o progresso aparece no terminal (em stderr, sem poluir a saída nem o arquivo): `Tora: 152425/304850 ( 50%) [###############---------------]`. Com um carimbo `[[CC]AA]MMDDhhmm[.ss]`, `-t` continua sendo o touch (veja acima).
