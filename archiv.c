@@ -222,7 +222,7 @@ static void uso(FILE *saida)
         "                   destacadas no terminal; --all imprime todas as letras\n"
         "                   (SKIP numerico, pode ser negativo); SAIDA\n"
         "                   opcional grava copia simples, sem cores;\n"
-        "                   progresso no terminal (stderr)\n"
+        "                   progresso numa linha so; texto abaixo digitado letra a letra\n"
         "  -c, --cipher ARQUIVO [SENHA]  cria ARQUIVO.zip cifrado (ZipCrypto);\n"
         "        SENHA com exatamente 6 caracteres alfanumericos. Sem senha,\n"
         "        o conteudo do arquivo e a seed e a chave vai no .key.\n"
@@ -458,8 +458,8 @@ static void manual(void)
         "              e opcional: grava tambem uma copia simples, sem\n"
         "              cores, nesse arquivo. Sem terminal (redirecionado),\n"
         "              a saida padrao tambem sai sem cores. O progresso (letras,\n"
-        "              porcentagem e barra) aparece no terminal, em stderr,\n"
-        "              sem poluir a saida nem o arquivo.\n"
+        "              porcentagem e barra) aparece numa linha so no terminal, em stderr;\n"
+        "              o texto vem abaixo, digitado letra a letra, sem intercalar.\n"
         "\n"
         "       -m, --man, --manual, -h, --help\n"
 "              Mostra esta pagina de manual e termina. Atenção: -m e o\n"
@@ -2530,6 +2530,64 @@ static void tora_progresso(size_t feitas, size_t total)
     fflush(stderr);
 }
 
+static void tora_dormir_5ms(void)
+{
+#if defined(_WIN32)
+    Sleep(5);
+#else
+    struct timespec ts;
+    ts.tv_sec = 0;
+    ts.tv_nsec = 5 * 1000 * 1000;
+    nanosleep(&ts, NULL);
+#endif
+}
+
+/* Imprime num destino (NULL = so conta/progresso). Com digitando,
+ * cada letra sai com fflush e pequenas pausas, efeito de digitacao
+ * de cerca de 6 segundos no total, seja qual for o SKIP. */
+static int tora_imprimir(FILE *destino, int cor, int todas,
+                         long long skip, long long passo, long largura,
+                         int progresso, int digitando, size_t total)
+{
+    size_t esperadas = todas ? total : (total + (size_t)passo - 1) / (size_t)passo;
+    size_t lote = esperadas / 1200;
+    size_t emitidas = 0, i;
+    if (lote < 1) lote = 1;
+    if (!todas) {
+        long long pos;
+        for (pos = skip > 0 ? 0 : (long long)total - 1;
+             pos >= 0 && pos < (long long)total; pos += skip) {
+            if (progresso && emitidas % 256 == 0)
+                tora_progresso(skip > 0 ? (size_t)pos
+                                        : total - 1 - (size_t)pos, total);
+            if (destino) tora_letra(destino, TORA_LETRAS[pos], 1, cor);
+            emitidas++;
+            if (digitando && destino) {
+                fflush(destino);
+                if (emitidas % lote == 0) tora_dormir_5ms();
+            }
+            if (destino && emitidas % 72 == 0) fputc('\n', destino);
+        }
+        if (destino && emitidas % 72 != 0) fputc('\n', destino);
+    } else {
+        for (i = 0; i < total; i++) {
+            int destaque = skip > 0 ? (i % (size_t)passo == 0)
+                                    : ((total - 1 - i) % (size_t)passo == 0);
+            if (progresso && i % 4096 == 0) tora_progresso(i, total);
+            if (destino) tora_letra(destino, TORA_LETRAS[i], destaque, cor);
+            emitidas++;
+            if (digitando && destino) {
+                fflush(destino);
+                if (emitidas % lote == 0) tora_dormir_5ms();
+            }
+            if (destino && ((long)(i % (size_t)largura) == largura - 1 ||
+                            i + 1 == total))
+                fputc('\n', destino);
+        }
+    }
+    return destino && ferror(destino);
+}
+
 static int modo_tora(int argc, char **argv)
 {
     const char *arg, *skip_txt = NULL, *saida_nome = NULL;
@@ -2609,41 +2667,17 @@ static int modo_tora(int argc, char **argv)
     progresso = isatty(STDERR_FILENO);
 #endif
     largura = (todas && passo >= 2 && passo <= 120) ? (long)passo : 72;
-    if (!todas) {
-        /* Padrao: so as letras puladas, lado a lado (72 por linha),
-         * na ordem do salto; SKIP negativo comeca na ultima letra. */
-        long long pos;
-        size_t emitidas = 0;
-        for (pos = skip > 0 ? 0 : (long long)total - 1;
-             pos >= 0 && pos < (long long)total; pos += skip) {
-            if (progresso && emitidas % 256 == 0)
-                tora_progresso(skip > 0 ? (size_t)pos
-                                        : total - 1 - (size_t)pos, total);
-            tora_letra(stdout, TORA_LETRAS[pos], 1, cor);
-            if (saida) tora_letra(saida, TORA_LETRAS[pos], 0, 0);
-            emitidas++;
-            if (emitidas % 72 == 0) {
-                fputc('\n', stdout);
-                if (saida) fputc('\n', saida);
-            }
-        }
-        if (emitidas % 72 != 0) {
-            fputc('\n', stdout);
-            if (saida) fputc('\n', saida);
-        }
-    } else
-    for (i = 0; i < total; i++) {
-        int destaque = skip > 0 ? (i % (size_t)passo == 0)
-                                : ((total - 1 - i) % (size_t)passo == 0);
-        if (progresso && i % 4096 == 0) tora_progresso(i, total);
-        tora_letra(stdout, TORA_LETRAS[i], destaque, cor);
-        if (saida) tora_letra(saida, TORA_LETRAS[i], 0, 0);
-        if ((long)(i % (size_t)largura) == largura - 1 || i + 1 == total) {
-            fputc('\n', stdout);
-            if (saida) fputc('\n', saida);
-        }
-    }
+    /* Progresso numa linha so, atualizando no lugar (stderr); o texto
+     * vem abaixo, digitado letra a letra, sem intercalar. Por isso
+     * duas fases: primeiro progresso (e o arquivo SAIDA, se houver),
+     * depois o texto no terminal. */
+    if (saida || progresso)
+        erro = tora_imprimir(saida, 0, todas, skip, passo, largura,
+                             progresso, 0, total);
     if (progresso) { tora_progresso(total, total); fputc('\n', stderr); }
+    if (tora_imprimir(stdout, cor, todas, skip, passo, largura,
+                      0, cor, total))
+        erro = 1;
     if (fflush(stdout) != 0 || ferror(stdout)) erro = 1;
     if (saida && (fflush(saida) != 0 || ferror(saida))) erro = 1;
     if (saida && fclose(saida) != 0) erro = 1;
