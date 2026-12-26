@@ -125,6 +125,71 @@ Erros de uso dizem o que falta e em que posição era esperado, por
 exemplo: `falta a senha depois de -c/--cripto e de x.zip: esperada na
 posicao 3`.
 
+### Sypher e desypher: `-s` / `--sypher` e `-d` / `--desypher`
+
+```sh
+# Cifra segredo.txt no próprio lugar (o nome não muda).
+./archiv -s segredo.txt Abc123
+./archiv --sypher segredo.txt Abc123
+# Decifra, com barra de progresso até 100%.
+./archiv -d segredo.txt Abc123
+./archiv --desypher segredo.txt Abc123
+# Ou decifra com o documento de chave no lugar da senha:
+./archiv -d segredo.txt segredo.key
+./archiv --desypher arquivo.zip arquivo.key
+```
+
+A senha precisa ter **exatamente 6 caracteres alfanuméricos** (letras e
+números). Sem senha no sypher (`./archiv -s segredo.txt`), o programa
+gera uma chave aleatória e a entrega no documento `.key` (decifre com
+`./archiv -d segredo.txt segredo.key`). Senha com outro tamanho, ou com caractere não
+alfanumérico — asterisco `*` incluído — é recusada com erro claro, sem
+crash e sem alterar o arquivo. As flags não distinguem maiúsculas de
+minúsculas (`-S`, `--SYPHER`, `-D`, `--DESYPHER` funcionam). Senha errada
+também não altera o arquivo (o CRC confere antes de gravar). `-d` num
+`.zip` continua sendo o decript acima; `--decript` idem.
+
+Tentativas erradas de desypher são contadas num arquivo de estado local
+(`$XDG_STATE_HOME/archiv/sypher-state` ou
+`~/.local/state/archiv/sypher-state`; `ARCHIV_SYPHER_STATE` muda o
+caminho): a cada 3 erros (3, 6, 9) há **pausa de 5 minutos** e, com
+**10 erros, bloqueio de 24 horas** para aquele arquivo. Acertar apaga o
+registro. Aviso honesto: é uma trava local, não proteção absoluta —
+copiar o arquivo cifrado para outro caminho ou máquina, apagar o
+arquivo de estado ou adiantar o relógio do sistema contorna a pausa e
+o bloqueio.
+
+#### Modo seed (convergente): `--sypher-seed` ou `--seed`
+
+```sh
+./archiv --sypher-seed segredo.txt Abc123
+./archiv -s segredo.txt Abc123 --seed --renomear
+./archiv -d archiv_26122026.archiv.zip Abc123
+```
+
+No modo seed, o próprio conteúdo do arquivo é a semente: a chave
+combina a senha de 6 caracteres com um resumo do conteúdo.
+**Risco (estilo convergente):** é determinístico — conteúdo igual com
+a mesma senha gera a mesma cifra, o que vaza igualdade entre arquivos,
+e quem tiver a seed pode confirmar um conteúdo adivinhado. Não use
+para conteúdo previsível.
+
+Todo sypher entrega um **documento de chave `.key`** com o mesmo
+nome-base, contendo a chave completa; no modo seed, a seed também não
+fica no arquivo cifrado e vai nesse documento. Ele é entregue num **documento de
+chave com o mesmo nome-base e extensão `.key`** (`segredo.txt` →
+`segredo.key`; `archiv_DDMMYYYY.archiv.zip` →
+`archiv_DDMMYYYY.archiv.key`), contendo a seed e informações da chave
+(a senha não vai nele), com permissões `0600` e sem sobrescrever um
+`.key` existente. Sem o `.key`, o desypher seed não decifra;
+`--key=outro.key` indica outro caminho. **Guarde o `.key` separado do
+zip/arquivo cifrado**: juntos, eles facilitam o ataque.
+
+No modo seed, o programa **oferece renomear a saída para
+`archiv_DDMMYYYY.archiv.zip`** (data de hoje; `--renomear` aceita sem
+perguntar e `--sem-renomear` recusa). Aviso: esse nome **revela a data
+e pode dar pista sobre o conteúdo a um atacante**.
+
 ## Opções
 
 | Opção | Efeito |
@@ -136,6 +201,9 @@ posicao 3`.
 | `-m`, `--man`, `--manual`, `-h`, `--help` | Mostra a página de manual completa e termina. |
 | `-c`, `--cripto nome.zip senha arquivo...` | Cria `nome.zip` criptografado com ZipCrypto. **Aviso: se perder a senha, o arquivo se perdera, nao ha recuperacao.** |
 | `-d`, `--decript arquivo.zip senha` | Descriptografa e extrai `arquivo.zip` na pasta atual, conferindo o CRC. |
+| `-s, --sypher arquivo senha` | Cifra `arquivo` no próprio lugar; senha de exatamente 6 caracteres alfanuméricos (asterisco e outros não alfanuméricos são recusados). |
+| `-d, --desypher arquivo senha` | Decifra arquivo cifrado com sypher, com barra de progresso até 100%; 3 erros = pausa de 5 min, 10 erros = bloqueio de 24 h (estado local, contornável copiando o arquivo ou adiantando o relógio). |
+| `--sypher-seed arquivo senha`, `--seed` | Modo seed convergente: o conteúdo é a semente da chave; entrega documento `.key` com a seed (guardar separado do zip) e oferece renomear para `archiv_DDMMYYYY.archiv.zip` (o nome revela a data/pista do conteúdo). `--renomear`/`--sem-renomear`, `--key=arquivo.key`. |
 | `--touch` | Modo touch explícito; é o comportamento padrão. |
 | `-a`, `--access-only` | No modo touch, altera apenas o horário de acesso. |
 | `--modification-only` | No modo touch, altera apenas o horário de modificação. |

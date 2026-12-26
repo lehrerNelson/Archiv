@@ -98,6 +98,12 @@ static void uso(FILE *saida)
             "        Cria NOME.zip criptografado (ZipCrypto) com os arquivos.\n"
             "        Aviso: se perder a senha, o arquivo se perdera, nao ha recuperacao.\n"
             "  -d, --decript ARQUIVO.zip SENHA\n"
+              "              -s, --sypher ARQUIVO SENHA\n"
+              "                  Cifra ARQUIVO no proprio lugar; SENHA com exatamente 6\n"
+              "                  caracteres alfanumericos.\n"
+              "              -d, --desypher ARQUIVO SENHA\n"
+              "                  Decifra ARQUIVO cifrado com sypher (progresso ate 100 por cento).\n"
+              ""
             "        Descriptografa e extrai ARQUIVO.zip na pasta atual.\n"
             "  -m, --man        mostra a pagina de manual e termina\n"
         "                   (tambem --manual, -h e --help)\n"
@@ -177,7 +183,69 @@ static void manual(void)
         "    -D, --DECRIPT, -IP, --INSERT e --POEM tambem funcionam.\n"
         "    Erros de uso dizem o que falta e em que posicao era esperado.\n"
         "\n"
-        "OPCOES\n"
+                "SYPHER E DESYPHER (-s/--sypher e -d/--desypher)\n"
+        "    archiv -s arquivo senha      cifra arquivo no proprio lugar\n"
+        "    archiv --sypher arquivo senha\n"
+        "    archiv -d arquivo senha      decifra arquivo cifrado com sypher\n"
+        "    archiv --desypher arquivo senha\n"
+        "    A senha precisa ter exatamente 6 caracteres alfanumericos\n"
+        "    (letras e numeros); asterisco e qualquer outro caractere nao\n"
+        "    alfanumerico sao recusados com erro, sem alterar o arquivo.\n"
+        "    Ao decifrar, uma barra de progresso vai ate 100 por cento.\n"
+        "    Senha errada nao altera o arquivo. A cada 3 tentativas erradas\n"
+        "    (3, 6, 9) ha pausa de 5 minutos; com 10 tentativas erradas, o\n"
+        "    desypher desse arquivo fica bloqueado por 24 horas. Tentativas\n"
+        "    e bloqueio ficam num arquivo de estado local:\n"
+        "    $XDG_STATE_HOME/archiv/sypher-state ou, sem ele,\n"
+        "    ~/.local/state/archiv/sypher-state (ARCHIV_SYPHER_STATE muda o\n"
+        "    caminho). Acerto apaga o registro desse arquivo.\n"
+        "    Aviso honesto: e uma trava local, nao protecao absoluta.\n"
+        "    Copiar o arquivo cifrado para outro caminho ou maquina, apagar\n"
+        "    o arquivo de estado ou adiantar o relogio do sistema contorna\n"
+        "    a pausa e o bloqueio. Guarde a senha: sem ela nao ha recuperacao.\n"
+        "    -d num .zip continua sendo o decript acima; --decript idem.\n"
+        "\n"
+        "    MODO SEED (convergente): archiv --sypher-seed arquivo senha\n"
+        "    ou archiv -s arquivo senha --seed. O proprio conteudo do\n"
+        "    arquivo e a semente (seed): a chave combina a senha de 6\n"
+        "    caracteres com um resumo do conteudo. Risco: e deterministico;\n"
+        "    conteudo igual com a mesma senha gera a mesma cifra (vaza\n"
+        "    igualdade) e quem tiver a seed pode confirmar um conteudo\n"
+        "    adivinhado. Nao use para conteudo previsivel.\n"
+        "    A seed nao fica no arquivo cifrado: ela vai num documento de\n"
+        "    chave com o mesmo nome-base e extensao .key (por exemplo,\n"
+        "    segredo.txt -> segredo.key; archiv_DDMMYYYY.archiv.zip ->\n"
+        "    archiv_DDMMYYYY.archiv.key), com a seed e informacoes da\n"
+        "    chave (a senha nao vai nele). Sem o .key, o desypher seed\n"
+        "    nao decifra; --key=outro.key indica outro caminho. Guarde o\n"
+        "    .key separado do zip/arquivo cifrado: juntos, facilitam o\n"
+        "    ataque. O .key nao e sobrescrito se ja existir.\n"
+        "    No modo seed, o programa oferece renomear a saida para\n"
+        "    archiv_DDMMYYYY.archiv.zip (data de hoje; --renomear aceita\n"
+        "    sem perguntar, --sem-renomear recusa). Aviso: esse nome\n"
+        "    revela a data e pode dar pista sobre o conteudo a um atacante.\n"
+        "\n"
+                "    DESYPHER COM DOCUMENTO DE CHAVE:\n"
+        "    archiv -d arquivo.zip arquivo.key\n"
+        "    archiv --desypher arquivo.zip arquivo.key\n"
+        "    O .key vai no lugar da senha (posicao da senha); erros dizem\n"
+        "    a posicao esperada. Todo sypher entrega um .key com o mesmo\n"
+        "    nome-base, contendo a chave completa: quem tiver o .key e o\n"
+        "    arquivo cifrado decifra sem senha, entao guarde o .key\n"
+        "    separado do zip/arquivo cifrado, nunca os dois juntos.\n"
+        "    SEM SENHA: archiv -s arquivo (sem a senha de 6 caracteres)\n"
+        "    gera uma chave aleatoria e a entrega no documento .key;\n"
+        "    decifre com archiv -d arquivo arquivo.key.\n"
+        "    EMAIL DA CHAVE: ao gerar a chave, no Windows o programa\n"
+        "    oferece abrir o cliente de email padrao para voce enviar a\n"
+        "    chave para voce mesmo, tentando anexar o .key via MAPI\n"
+        "    (melhor esforco). mailto nao anexa arquivos: no fallback,\n"
+        "    assunto e corpo vem preenchidos e voce anexa o .key na mao.\n"
+        "    --email forca a oferta em qualquer sistema; --sem-email recusa.\n"
+        "    Envie so para voce mesmo, nunca a terceiros, e guarde o\n"
+        "    .key separado do arquivo cifrado.\n"
+        "\n"
+                "OPCOES\n"
 "       -u, --union\n"
 "              Modo de uniao, descrito acima. Nao pode ser combinado\n"
 "              com -i/--insert.\n"
@@ -1059,28 +1127,686 @@ fim:
     free(saidas); free(dados);
     return resultado;
 }
+/* sypher/desypher: cifra um arquivo no proprio lugar. */
+#define SYPHER_MAGIC "ARCHIV-SYPHER-1\n"
+#define SYPHER_MAGIC_TAM 16
+#define SYPHER_CABECALHO_TAM 28
+
+static bool senha_sypher_valida(const char *senha, const char *flag, int posicao) {
+    size_t tam = strlen(senha);
+    for (size_t i = 0; i < tam; i++) {
+        unsigned char c = (unsigned char)senha[i];
+        if (!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9'))) {
+            fprintf(stderr, "erro: senha invalida para %s na posicao %d: e preciso uma senha de "
+                "exatamente 6 caracteres alfanumericos (letras e numeros); "
+                "caracteres nao alfanumericos, como o asterisco '*', nao sao permitidos\n", flag, posicao);
+            return false;
+        }
+    }
+    if (tam != 6) {
+        fprintf(stderr, "erro: senha invalida para %s na posicao %d: e preciso uma senha de "
+            "exatamente 6 caracteres alfanumericos (letras e numeros); "
+            "a senha informada tem %zu caractere(s)\n", flag, posicao, tam);
+        return false;
+    }
+    return true;
+}
+static bool tem_magic_sypher(const unsigned char *d, size_t tam);
+static int ler_arquivo_inteiro(const char *caminho, unsigned char **dados,
+                               size_t *tam, mode_t *permissoes) {
+    struct stat st;
+    if (stat(caminho, &st) != 0) {
+        fprintf(stderr, "erro: nao foi possivel acessar %s: %s\n", caminho, strerror(errno));
+        return 1;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        fprintf(stderr, "erro: %s nao e um arquivo regular\n", caminho); return 1;
+    }
+    *permissoes = st.st_mode & 07777; *tam = (size_t)st.st_size;
+    *dados = malloc(*tam ? *tam : 1);
+    if (!*dados) { fprintf(stderr, "erro: sem memoria\n"); return 1; }
+    FILE *f = fopen(caminho, "rb");
+    if (!f) {
+        fprintf(stderr, "erro: nao foi possivel abrir %s: %s\n", caminho, strerror(errno));
+        free(*dados); *dados = NULL; return 1;
+    }
+    size_t lidos = *tam ? fread(*dados, 1, *tam, f) : 0;
+    bool ok = lidos == *tam && fgetc(f) == EOF && !ferror(f);
+    fclose(f);
+    if (!ok) {
+        fprintf(stderr, "erro: nao foi possivel ler %s por inteiro\n", caminho);
+        free(*dados); *dados = NULL; return 1;
+    }
+    return 0;
+}
+static int gravar_arquivo_atomico(const char *caminho, const unsigned char *dados,
+                                  size_t tam, mode_t permissoes) {
+    size_t cap = strlen(caminho) + 32;
+    char *tmp = malloc(cap);
+    if (!tmp) { fprintf(stderr, "erro: sem memoria\n"); return 1; }
+    snprintf(tmp, cap, "%s.archiv-tmp-XXXXXX", caminho);
+    int fd = mkstemp(tmp);
+    if (fd < 0) {
+        fprintf(stderr, "erro: nao foi possivel criar temporario para %s: %s\n", caminho, strerror(errno));
+        free(tmp); return 1;
+    }
+    bool ok = fchmod(fd, permissoes) == 0;
+    size_t gravados = 0;
+    while (ok && gravados < tam) {
+        ssize_t n = write(fd, dados + gravados, tam - gravados);
+        if (n <= 0) ok = false; else gravados += (size_t)n;
+    }
+    if (ok && fsync(fd) != 0) ok = false;
+    if (close(fd) != 0) ok = false;
+    if (ok && rename(tmp, caminho) != 0) ok = false;
+    if (!ok) {
+        fprintf(stderr, "erro: nao foi possivel gravar %s: %s\n", caminho, strerror(errno));
+        unlink(tmp); free(tmp); return 1;
+    }
+    free(tmp); return 0;
+}
+static void guardar_u32(unsigned char *p, uint32_t v) {
+    for (int i = 0; i < 4; i++) p[i] = (unsigned char)(v >> (8 * i));
+}
+static uint32_t ler_u32(const unsigned char *p) {
+    uint32_t v = 0; for (int i = 3; i >= 0; i--) v = (v << 8) | p[i]; return v;
+}
+static void guardar_u64(unsigned char *p, uint64_t v) {
+    for (int i = 0; i < 8; i++) p[i] = (unsigned char)(v >> (8 * i));
+}
+static uint64_t ler_u64(const unsigned char *p) {
+    uint64_t v = 0; for (int i = 7; i >= 0; i--) v = (v << 8) | p[i]; return v;
+}
+static void mostrar_progresso(int porcento) {
+    char barra[21]; int cheios = porcento / 5;
+    for (int i = 0; i < 20; i++) barra[i] = i < cheios ? '#' : '-';
+    barra[20] = '\0';
+    printf("\rdesypher: [%s] %d%%", barra, porcento);
+    if (porcento >= 100) printf("\n");
+    fflush(stdout);
+}
+/* Estado local das tentativas erradas do desypher. E apenas uma trava
+   local: copiar o arquivo (outro caminho/maquina), apagar este estado
+   ou adiantar o relogio do sistema contorna o bloqueio. */
+static char *juntar_caminho(const char *a, const char *b) {
+    size_t cap = strlen(a) + strlen(b) + 2;
+    char *p = malloc(cap);
+    if (p) snprintf(p, cap, "%s/%s", a, b);
+    return p;
+}
+static char *caminho_estado(void) {
+    const char *env = getenv("ARCHIV_SYPHER_STATE");
+    if (env && *env) return strdup(env);
+    const char *xdg = getenv("XDG_STATE_HOME");
+    const char *home = getenv("HOME");
+    char *dir = NULL;
+    if (xdg && *xdg) dir = juntar_caminho(xdg, "archiv");
+    else if (home && *home) {
+        char *base = juntar_caminho(home, ".local/state");
+        if (base) { dir = juntar_caminho(base, "archiv"); free(base); }
+    } else dir = strdup(".archiv-state");
+    if (!dir) return NULL;
+    char *arquivo = juntar_caminho(dir, "sypher-state");
+    if (arquivo) cria_pastas(arquivo);
+    free(dir);
+    return arquivo;
+}
+static char *chave_arquivo(const char *arquivo) {
+    char *abs = realpath(arquivo, NULL);
+    const char *origem = abs ? abs : arquivo;
+    size_t tam = strlen(origem);
+    char *hex = malloc(tam * 2 + 1);
+    if (hex) {
+        static const char digitos[] = "0123456789abcdef";
+        for (size_t i = 0; i < tam; i++) {
+            unsigned char c = (unsigned char)origem[i];
+            hex[2*i] = digitos[c >> 4]; hex[2*i+1] = digitos[c & 15];
+        }
+        hex[tam * 2] = '\0';
+    }
+    free(abs);
+    return hex;
+}
+static void estado_ler(const char *arquivo, int *tentativas, long long *bloqueado_ate) {
+    *tentativas = 0; *bloqueado_ate = 0;
+    char *estado = caminho_estado(); char *chave = chave_arquivo(arquivo);
+    if (!estado || !chave) { free(estado); free(chave); return; }
+    FILE *f = fopen(estado, "r");
+    if (f) {
+        char *linha = NULL; size_t cap = 0;
+        while (getline(&linha, &cap, f) >= 0) {
+            int t; long long ate; char *hex = NULL;
+            if (sscanf(linha, "%d %lld %ms", &t, &ate, &hex) == 3 && hex) {
+                if (strcmp(hex, chave) == 0) { *tentativas = t; *bloqueado_ate = ate; }
+                free(hex);
+            }
+        }
+        free(linha); fclose(f);
+    }
+    free(estado); free(chave);
+}
+static void estado_gravar(const char *arquivo, int tentativas, long long bloqueado_ate) {
+    char *estado = caminho_estado(); char *chave = chave_arquivo(arquivo);
+    if (!estado || !chave) { free(estado); free(chave); return; }
+    cria_pastas(estado);
+    char **outras = NULL; size_t n = 0, cap = 0;
+    FILE *f = fopen(estado, "r");
+    if (f) {
+        char *linha = NULL; size_t lcap = 0;
+        while (getline(&linha, &lcap, f) >= 0) {
+            int t; long long ate; char *hex = NULL;
+            bool mesma = sscanf(linha, "%d %lld %ms", &t, &ate, &hex) == 3 &&
+                         hex && strcmp(hex, chave) == 0;
+            free(hex);
+            if (!mesma) {
+                if (n == cap) { cap = cap ? cap * 2 : 8; outras = realloc(outras, cap * sizeof *outras); }
+                if (outras) outras[n++] = strdup(linha);
+            }
+        }
+        free(linha); fclose(f);
+    }
+    f = fopen(estado, "w");
+    if (f) {
+        chmod(estado, 0600);
+        for (size_t i = 0; i < n; i++) fputs(outras[i], f);
+        if (tentativas > 0) fprintf(f, "%d %lld %s\n", tentativas, bloqueado_ate, chave);
+        fclose(f);
+    } else {
+        fprintf(stderr, "aviso: nao foi possivel gravar o estado em %s: %s\n", estado, strerror(errno));
+    }
+    for (size_t i = 0; i < n; i++) free(outras[i]);
+    free(outras); free(estado); free(chave);
+}
+static int verificar_bloqueio(const char *arquivo) {
+    int tentativas; long long ate;
+    estado_ler(arquivo, &tentativas, &ate);
+    long long agora = (long long)time(NULL);
+    if (ate > agora) {
+        long long resta = ate - agora;
+        fprintf(stderr, "erro: desypher de %s bloqueado apos %d tentativa(s) errada(s); "
+            "tente novamente em %lld min %lld s\n", arquivo, tentativas, resta / 60, resta % 60);
+        return 1;
+    }
+    return 0;
+}
+static void registrar_tentativa_errada(const char *arquivo) {
+    int tentativas; long long ate;
+    estado_ler(arquivo, &tentativas, &ate);
+    tentativas++;
+    long long agora = (long long)time(NULL);
+    if (tentativas >= 10) {
+        ate = agora + 24 * 60 * 60;
+        fprintf(stderr, "erro: senha incorreta (tentativa errada %d); %s bloqueado por 24 horas\n",
+                tentativas, arquivo);
+    } else if (tentativas % 3 == 0) {
+        ate = agora + 5 * 60;
+        fprintf(stderr, "erro: senha incorreta (tentativa errada %d); pausa de 5 minutos "
+            "antes da proxima tentativa em %s\n", tentativas, arquivo);
+    } else {
+        ate = 0;
+        fprintf(stderr, "erro: senha incorreta (tentativa errada %d); a cada 3 erros ha "
+            "pausa de 5 minutos e, com 10 erros, bloqueio de 24 horas\n", tentativas);
+    }
+    estado_gravar(arquivo, tentativas, ate);
+}
+#define SYPHER_MAGIC_SEED "ARCHIV-SYPHER-2\n"
+static int versao_sypher(const unsigned char *d, size_t tam) {
+    if (tam < SYPHER_MAGIC_TAM) return 0;
+    if (memcmp(d, SYPHER_MAGIC, SYPHER_MAGIC_TAM) == 0) return 1;
+    if (memcmp(d, SYPHER_MAGIC_SEED, SYPHER_MAGIC_TAM) == 0) return 2;
+    return 0;
+}
+static bool tem_magic_sypher(const unsigned char *d, size_t tam) { return versao_sypher(d, tam) != 0; }
+static uint64_t seed_de_conteudo(const unsigned char *d, size_t tam) {
+    uint64_t h = 1469598103934665603ULL;
+    for (size_t i = 0; i < tam; i++) { h ^= d[i]; h *= 1099511628211ULL; }
+    h ^= (uint64_t)tam; h *= 1099511628211ULL;
+    return h;
+}
+static char *nome_com_extensao_key(const char *arquivo) {
+    const char *barra = strrchr(arquivo, '/');
+    const char *ponto = strrchr(arquivo, '.');
+    size_t base = strlen(arquivo);
+    if (ponto && ponto != arquivo && (!barra || ponto > barra + 1))
+        base = (size_t)(ponto - arquivo);
+    char *nome = malloc(base + 5);
+    if (nome) { memcpy(nome, arquivo, base); memcpy(nome + base, ".key", 5); }
+    return nome;
+}
+static int escrever_documento_chave(const char *chave, const char *arquivo_final,
+                                    int tem_seed, uint64_t seed,
+                                    const char *chave_cifra) {
+    int fd = open(chave, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd < 0) return -1;
+    FILE *f = fdopen(fd, "w");
+    if (!f) { close(fd); unlink(chave); return -1; }
+    time_t agora = time(NULL); struct tm tmv; localtime_r(&agora, &tmv);
+    fprintf(f, "ARCHIV SYPHER KEY\n");
+    fprintf(f, "versao: %d%s\n", tem_seed ? 2 : 1, tem_seed ? " (seed/convergente)" : "");
+    fprintf(f, "arquivo: %s\n", arquivo_final);
+    fprintf(f, "data: %02d/%02d/%04d\n", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900);
+    if (tem_seed) fprintf(f, "seed: %016llx\n", (unsigned long long)seed);
+    else fprintf(f, "seed: nenhuma (modo sem seed)\n");
+    fprintf(f, "key: ");
+    for (const unsigned char *q = (const unsigned char *)chave_cifra; *q; q++)
+        fprintf(f, "%02x", *q);
+    fprintf(f, "\n");
+    fprintf(f, "uso: archiv -d/--desypher %s %s (este .key no lugar da senha)\n",
+            arquivo_final, chave);
+    fprintf(f, "aviso: quem tiver este documento .key e o arquivo cifrado "
+               "decifra sem a senha; guarde o .key separado do zip/arquivo "
+               "cifrado, nunca os dois juntos.\n");
+    bool ok = fclose(f) == 0;
+    if (!ok) unlink(chave);
+    return ok ? 0 : -1;
+}
+static int ler_seed_documento_chave(const char *chave, uint64_t *seed) {
+    FILE *f = fopen(chave, "r");
+    if (!f) return -1;
+    char *linha = NULL; size_t cap = 0; int achou = -1;
+    while (getline(&linha, &cap, f) >= 0) {
+        unsigned long long valor; char extra;
+        if (sscanf(linha, "seed: %llx %c", &valor, &extra) == 1) {
+            *seed = (uint64_t)valor; achou = 0; break;
+        }
+    }
+    free(linha); fclose(f);
+    return achou;
+}
+static int ler_chave_documento(const char *chave, char *saida, size_t cap) {
+    FILE *f = fopen(chave, "r");
+    if (!f) return -1;
+    char *linha = NULL; size_t lcap = 0; int achou = -1;
+    while (getline(&linha, &lcap, f) >= 0) {
+        char *hex = NULL;
+        if (sscanf(linha, "key: %ms", &hex) == 1 && hex) {
+            size_t n = strlen(hex);
+            if (n >= 2 && n % 2 == 0 && n / 2 < cap) {
+                achou = 0;
+                for (size_t i = 0; i < n / 2; i++) {
+                    unsigned int byte;
+                    if (sscanf(hex + 2 * i, "%2x", &byte) != 1) { achou = -1; break; }
+                    saida[i] = (char)byte;
+                }
+                if (achou == 0) saida[n / 2] = '\0';
+            }
+            free(hex);
+            if (achou == 0) break;
+        }
+    }
+    free(linha); fclose(f);
+    return achou;
+}
+static int termina_com_key(const char *nome) {
+    size_t n = strlen(nome);
+    return n > 4 && igual_ci(nome + n - 4, ".key");
+}
+/* renomear: 1 = renomear sem perguntar, 0 = oferecer no terminal,
+   -1 = nao renomear. Devolve o destino ou NULL (manter o nome). */
+static char *decidir_renomear_seed(const char *arquivo, int renomear) {
+    if (renomear < 0) return NULL;
+    time_t agora = time(NULL); struct tm tmv; localtime_r(&agora, &tmv);
+    char nome[64];
+    snprintf(nome, sizeof nome, "archiv_%02d%02d%04d.archiv.zip",
+             tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900);
+    const char *barra = strrchr(arquivo, '/');
+    char *destino;
+    if (barra) {
+        size_t dir = (size_t)(barra - arquivo) + 1;
+        destino = malloc(dir + strlen(nome) + 1);
+        if (destino) { memcpy(destino, arquivo, dir); strcpy(destino + dir, nome); }
+    } else destino = strdup(nome);
+    if (!destino) return NULL;
+    if (strcmp(destino, arquivo) == 0) { free(destino); return NULL; }
+    if (access(destino, F_OK) == 0) {
+        fprintf(stderr, "aviso: %s ja existe; a saida nao sera renomeada\n", destino);
+        free(destino); return NULL;
+    }
+    if (renomear == 0) {
+        if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) { free(destino); return NULL; }
+        printf("Renomear a saida para %s? Aviso: o nome revela a data "
+               "(DDMMYYYY) e pode dar pista sobre o conteudo a um atacante. [s/N] ", destino);
+        fflush(stdout);
+        char *resposta = NULL; size_t cap = 0;
+        ssize_t lidos = getline(&resposta, &cap, stdin);
+        bool aceita = false;
+        if (lidos > 0) {
+            char *r = resposta;
+            while (*r == ' ' || *r == '\t') r++;
+            char c = (char)tolower((unsigned char)*r);
+            aceita = c == 's' || c == 'y';
+        }
+        free(resposta);
+        if (!aceita) { free(destino); return NULL; }
+    }
+    fprintf(stderr, "aviso: o nome %s revela a data e pode dar pista sobre "
+                    "o conteudo a um atacante\n", destino);
+    return destino;
+}
+#if defined(_WIN32)
+#include <windows.h>
+typedef struct { ULONG ulReserved; ULONG flFlags; ULONG nPosition;
+                 LPSTR lpszPathName; LPSTR lpszFileName; LPVOID lpFileType; } ArchivMapiFile;
+typedef struct { ULONG ulReserved; LPSTR lpszSubject; LPSTR lpszNoteText;
+                 LPSTR lpszMessageType; LPSTR lpszDateReceived;
+                 LPSTR lpszConversationID; ULONG flFlags; LPVOID lpOriginator;
+                 ULONG nRecipCount; LPVOID lpRecips; ULONG nFileCount;
+                 ArchivMapiFile *lpFiles; } ArchivMapiMessage;
+typedef ULONG (WINAPI *ArchivMapiSendMail)(ULONG_PTR, ULONG_PTR,
+                                           ArchivMapiMessage *, ULONG, ULONG);
+static int tentar_mapi_com_anexo(const char *chave, const char *assunto,
+                                 const char *corpo) {
+    HMODULE dll = LoadLibraryA("mapi32.dll");
+    if (!dll) return 0;
+    ArchivMapiSendMail enviar = (ArchivMapiSendMail)(void *)
+        GetProcAddress(dll, "MAPISendMail");
+    if (!enviar) { FreeLibrary(dll); return 0; }
+    char caminho[MAX_PATH];
+    if (!_fullpath(caminho, chave, sizeof caminho))
+        snprintf(caminho, sizeof caminho, "%s", chave);
+    ArchivMapiFile anexo = {0, 0, (ULONG)-1, caminho, (LPSTR)chave, NULL};
+    ArchivMapiMessage msg = {0};
+    msg.lpszSubject = (LPSTR)assunto;
+    msg.lpszNoteText = (LPSTR)corpo;
+    msg.nFileCount = 1;
+    msg.lpFiles = &anexo;
+    /* MAPI_DIALOG (8) | MAPI_LOGON_UI (1): abre o cliente padrao. */
+    ULONG rc = enviar(0, 0, &msg, 8 | 1, 0);
+    FreeLibrary(dll);
+    return rc == 0;
+}
+#endif
+static void gerar_chave_aleatoria(char *saida, size_t cap) {
+    unsigned char bytes[16];
+    FILE *f = fopen("/dev/urandom", "rb");
+    size_t lidos = f ? fread(bytes, 1, sizeof bytes, f) : 0;
+    if (f) fclose(f);
+    if (lidos != sizeof bytes) {
+        srand((unsigned)(time(NULL) ^ (getpid() << 16)));
+        for (size_t i = 0; i < sizeof bytes; i++) bytes[i] = (unsigned char)rand();
+    }
+    size_t pos = 0;
+    for (size_t i = 0; i < sizeof bytes && pos + 2 < cap; i++)
+        pos += (size_t)snprintf(saida + pos, cap - pos, "%02x", bytes[i]);
+}
+static void codificar_url(const char *texto, char *saida, size_t cap) {
+    size_t pos = 0;
+    for (const unsigned char *p = (const unsigned char *)texto; *p && pos + 4 < cap; p++) {
+        if ((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') ||
+            (*p >= '0' && *p <= '9') || *p == '-' || *p == '_' || *p == '.')
+            saida[pos++] = (char)*p;
+        else pos += (size_t)snprintf(saida + pos, cap - pos, "%%%02X", *p);
+    }
+    saida[pos] = '\0';
+}
+/* Melhor esforco: no Windows, tenta MAPI (cliente padrao com o .key
+   anexado); mailto nao anexa arquivos, entao o fallback mailto apenas
+   preenche assunto/corpo e pede para anexar o .key manualmente. */
+static void oferecer_email_chave(const char *chave, const char *arquivo, int forcado) {
+#if defined(_WIN32)
+    (void)forcado;
+#else
+    if (!forcado) return;
+#endif
+    if (!forcado && (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO))) return;
+    if (isatty(STDIN_FILENO) && isatty(STDOUT_FILENO)) {
+        printf("Abrir o cliente de email padrao para voce enviar sua chave "
+               "(%s) para voce mesmo? Guarde-a separada de %s. [s/N] ", chave, arquivo);
+        fflush(stdout);
+        char *resposta = NULL; size_t cap = 0;
+        ssize_t lidos = getline(&resposta, &cap, stdin);
+        int aceita = 0;
+        if (lidos > 0) {
+            char *r = resposta;
+            while (*r == ' ' || *r == '\t') r++;
+            char c = (char)tolower((unsigned char)*r);
+            aceita = c == 's' || c == 'y';
+        }
+        free(resposta);
+        if (!aceita) return;
+    }
+    char assunto[512], corpo[1024], assunto_url[1024], corpo_url[2048], url[4096];
+    snprintf(assunto, sizeof assunto, "Minha chave Archiv: %s", chave);
+    snprintf(corpo, sizeof corpo,
+        "Envie este email para voce mesmo para guardar sua chave Archiv.\n"
+        "Anexe o documento %s antes de enviar (mailto nao anexa arquivos; "
+        "no Windows, o MAPI tenta anexar automaticamente).\n"
+        "Guarde a chave separada do arquivo cifrado %s e nao a envie a terceiros.\n",
+        chave, arquivo);
+    codificar_url(assunto, assunto_url, sizeof assunto_url);
+    codificar_url(corpo, corpo_url, sizeof corpo_url);
+    snprintf(url, sizeof url, "mailto:?subject=%s&body=%s", assunto_url, corpo_url);
+    if (getenv("ARCHIV_EMAIL_DRY_RUN")) {
+        printf("email (mailto, sem anexo automatico): %s\n", url);
+        printf("anexe manualmente: %s\n", chave);
+        return;
+    }
+#if defined(_WIN32)
+    if (tentar_mapi_com_anexo(chave, assunto, corpo)) return;
+    fprintf(stderr, "aviso: MAPI indisponivel; abrindo mailto sem anexo, "
+                    "anexe %s manualmente\n", chave);
+    ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL);
+#elif defined(__APPLE__)
+    char comando[8192];
+    snprintf(comando, sizeof comando, "open '%s'", url);
+    if (system(comando) != 0) printf("abra manualmente: %s\nanexe: %s\n", url, chave);
+#else
+    char comando[8192];
+    snprintf(comando, sizeof comando, "xdg-open '%s' >/dev/null 2>&1", url);
+    if (system(comando) != 0) printf("abra manualmente: %s\nanexe: %s\n", url, chave);
+#endif
+}
+static int modo_sypher(const char *arquivo, const char *senha, int desypher,
+                       int seed, int renomear, const char *chave_caminho,
+                       int pos_chave, int email) {
+    unsigned char *dados = NULL; size_t tam = 0; mode_t permissoes = 0644;
+    int rc = ler_arquivo_inteiro(arquivo, &dados, &tam, &permissoes);
+    if (rc != 0) return rc;
+    int versao = versao_sypher(dados, tam);
+    if (!desypher && versao) {
+        fprintf(stderr, "erro: %s ja esta cifrado com sypher; use -d/--desypher\n", arquivo);
+        free(dados); return 1;
+    }
+    if (desypher && !versao) {
+        if (!senha) fprintf(stderr, "erro: %s nao esta cifrado com sypher; documento de chave na posicao %d (%s) nao pode decifra-lo\n", arquivo, pos_chave, chave_caminho ? chave_caminho : "(.key)");
+        else fprintf(stderr, "erro: %s nao esta cifrado com sypher\n", arquivo);
+        free(dados); return 1;
+    }
+    if (!desypher) {
+        char *destino = seed ? decidir_renomear_seed(arquivo, renomear) : NULL;
+        const char *final = destino ? destino : arquivo;
+        char *chave = nome_com_extensao_key(final);
+        if (chave && access(chave, F_OK) == 0) {
+            fprintf(stderr, "erro: o documento de chave %s ja existe; nao vou "
+                            "sobrescreve-lo nem cifrar %s\n", chave, arquivo);
+            free(chave); free(destino); free(dados); return 1;
+        }
+        uint64_t semente = seed ? seed_de_conteudo(dados, tam) : 0;
+        char gerada[64] = "";
+        int sem_senha = !senha || !*senha;
+        if (sem_senha) gerar_chave_aleatoria(gerada, sizeof gerada);
+        const char *base_chave = sem_senha ? gerada : senha;
+        char chave_cifra[128];
+        if (seed) snprintf(chave_cifra, sizeof chave_cifra, "%s:%016llx",
+                           base_chave, (unsigned long long)semente);
+        else snprintf(chave_cifra, sizeof chave_cifra, "%s", base_chave);
+        unsigned char *saida = malloc(tam + SYPHER_CABECALHO_TAM);
+        if (!saida) { fprintf(stderr, "erro: sem memoria\n"); free(chave); free(destino); free(dados); return 1; }
+        memcpy(saida, seed ? SYPHER_MAGIC_SEED : SYPHER_MAGIC, SYPHER_MAGIC_TAM);
+        guardar_u32(saida + 16, crc32_dados(dados, tam));
+        guardar_u64(saida + 20, (uint64_t)tam);
+        struct zipcrypto z; zipcrypto_inicia(&z, chave_cifra);
+        for (size_t i = 0; i < tam; i++)
+            saida[SYPHER_CABECALHO_TAM + i] = zipcrypto_cifra(&z, dados[i]);
+        rc = gravar_arquivo_atomico(arquivo, saida, tam + SYPHER_CABECALHO_TAM, permissoes);
+        free(saida); free(dados);
+        if (rc != 0) { free(chave); free(destino); return rc; }
+        estado_gravar(arquivo, 0, 0);
+        if (destino) {
+            if (rename(arquivo, destino) != 0) {
+                fprintf(stderr, "aviso: nao foi possivel renomear para %s: %s\n", destino, strerror(errno));
+                final = arquivo;
+                free(chave); chave = nome_com_extensao_key(final);
+            }
+        }
+        printf("%s: cifrado com sypher%s (%zu bytes)\n", final, seed ? " seed" : "", tam);
+        if (sem_senha)
+            printf("sem senha de 6 caracteres: chave gerada e entregue no documento .key\n");
+        if (seed) {
+            fprintf(stderr, "aviso: modo seed (convergente): o conteudo e a semente; "
+                "conteudo igual com a mesma senha gera a mesma cifra e a seed "
+                "permite confirmar um conteudo adivinhado.\n");
+        }
+        if (!chave || escrever_documento_chave(chave, final, seed, semente, chave_cifra) != 0) {
+            fprintf(stderr, "erro: nao foi possivel criar o documento de chave %s; anote a chave num lugar seguro, separado de %s\n", chave ? chave : "(.key)", final);
+            free(chave); free(destino); return 1;
+        }
+        printf("documento de chave: %s\n", chave);
+        fprintf(stderr, "aviso: guarde %s separado de %s; quem tiver os dois decifra sem senha. Nao envie nem guarde os dois juntos.\n", chave, final);
+        if (sem_senha || email) oferecer_email_chave(chave, final, email);
+        free(chave); free(destino);
+        return 0;
+    }
+    if (verificar_bloqueio(arquivo) != 0) { free(dados); return 1; }
+    if (tam < SYPHER_CABECALHO_TAM ||
+        ler_u64(dados + 20) != (uint64_t)(tam - SYPHER_CABECALHO_TAM)) {
+        fprintf(stderr, "erro: %s esta truncado ou corrompido\n", arquivo);
+        free(dados); return 1;
+    }
+    char chave_cifra[128];
+    if (!senha) {
+        if (!chave_caminho || ler_chave_documento(chave_caminho, chave_cifra, sizeof chave_cifra) != 0) {
+            fprintf(stderr, "erro: documento de chave invalido ou ausente na posicao %d: %s "
+                "nao contem uma linha 'key:' valida; esperado archiv -d/--desypher arquivo arquivo.key\n",
+                pos_chave, chave_caminho ? chave_caminho : "(.key)");
+            free(dados); return 1;
+        }
+    } else if (versao == 2) {
+        char *padrao = nome_com_extensao_key(arquivo);
+        const char *chave = chave_caminho ? chave_caminho : padrao;
+        uint64_t semente = 0;
+        if (!chave || ler_seed_documento_chave(chave, &semente) != 0) {
+            fprintf(stderr, "erro: falta o documento de chave %s com a seed de %s; "
+                "informe --key=arquivo.key se ele estiver em outro lugar\n",
+                chave ? chave : "(.key)", arquivo);
+            free(padrao); free(dados); return 1;
+        }
+        snprintf(chave_cifra, sizeof chave_cifra, "%s:%016llx",
+                 senha, (unsigned long long)semente);
+        free(padrao);
+    } else {
+        snprintf(chave_cifra, sizeof chave_cifra, "%s", senha);
+    }
+    size_t tam_saida = tam - SYPHER_CABECALHO_TAM;
+    unsigned char *saida = malloc(tam_saida ? tam_saida : 1);
+    if (!saida) { fprintf(stderr, "erro: sem memoria\n"); free(dados); return 1; }
+    struct zipcrypto z; zipcrypto_inicia(&z, chave_cifra);
+    int ultimo = 0; mostrar_progresso(0);
+    for (size_t i = 0; i < tam_saida; i++) {
+        saida[i] = zipcrypto_decifra(&z, dados[SYPHER_CABECALHO_TAM + i]);
+        int porcento = (int)((double)(i + 1) * 100.0 / (double)tam_saida);
+        if (porcento != ultimo) { mostrar_progresso(porcento); ultimo = porcento; }
+    }
+    if (ultimo < 100) mostrar_progresso(100);
+    if (crc32_dados(saida, tam_saida) != ler_u32(dados + 16)) {
+        registrar_tentativa_errada(arquivo);
+        fprintf(stderr, "o arquivo nao foi alterado\n");
+        free(saida); free(dados); return 1;
+    }
+    rc = gravar_arquivo_atomico(arquivo, saida, tam_saida, permissoes);
+    free(saida); free(dados);
+    if (rc == 0) { estado_gravar(arquivo, 0, 0); printf("%s: decifrado com desypher (%zu bytes)\n", arquivo, tam_saida); }
+    return rc;
+}
+
 static int modo_zip(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--") == 0) return -1;
         int cripto = igual_ci(argv[i], "-c") || igual_ci(argv[i], "--cripto");
         int decript = igual_ci(argv[i], "-d") || igual_ci(argv[i], "--decript");
+        int sypher = igual_ci(argv[i], "-s") || igual_ci(argv[i], "--sypher") || igual_ci(argv[i], "--sypher-seed");
+        int seed = igual_ci(argv[i], "--sypher-seed") || igual_ci(argv[i], "--desypher-seed");
+        int desypher = igual_ci(argv[i], "--desypher") || igual_ci(argv[i], "--desypher-seed");
+        int d_curto = igual_ci(argv[i], "-d");
         const char *zip_embutido = NULL;
-        if (comeca_ci(argv[i], "--cripto=")) { cripto = 1; zip_embutido = argv[i] + 9; }
-        if (comeca_ci(argv[i], "--decript=")) { decript = 1; zip_embutido = argv[i] + 10; }
-        if (!cripto && !decript) continue;
-        const char *flag = cripto ? "-c/--cripto" : "-d/--decript";
+        if (comeca_ci(argv[i], "--cripto=") || comeca_ci(argv[i], "--decript=") || comeca_ci(argv[i], "--sypher=") || comeca_ci(argv[i], "--desypher=")) {
+            cripto = comeca_ci(argv[i], "--cripto=");
+            sypher = comeca_ci(argv[i], "--sypher=");
+            desypher = comeca_ci(argv[i], "--desypher=");
+            decript = comeca_ci(argv[i], "--decript=");
+            zip_embutido = argv[i] + (desypher ? 11 : decript ? 10 : 9); }
+        if (!cripto && !decript && !sypher && !desypher) continue;
+        const char *flag = cripto ? "-c/--cripto" : sypher ? "-s/--sypher" : desypher || d_curto ? "-d/--desypher" : "--decript";
         int pos_zip = zip_embutido ? i : i + 1;
         const char *zip = zip_embutido ? zip_embutido : (i + 1 < argc ? argv[i + 1] : NULL);
         if (!zip || !*zip) {
-            fprintf(stderr, "%s: falta o nome do zip depois de %s (posicao %d): esperado nome.zip na posicao %d\n", programa, flag, i, i + 1);
+            fprintf(stderr, "%s: falta o arquivo%s depois de %s (posicao %d): esperado na posicao %d%s\n", programa, cripto || (decript && !d_curto) ? " .zip" : "", flag, i, i + 1, sypher || desypher || d_curto ? "; depois dele e preciso uma senha de exatamente 6 caracteres alfanumericos" : "");
             return 2;
         }
         int pos_senha = zip_embutido ? i + 1 : i + 2;
-        if (pos_senha >= argc) {
-            fprintf(stderr, "%s: falta a senha depois de %s e de %s: esperada na posicao %d\n", programa, flag, zip, pos_senha);
-            return 2;
+        int sem_senha = 0;
+        if (pos_senha >= argc || (sypher && pos_senha < argc &&
+            (igual_ci(argv[pos_senha], "--seed") || igual_ci(argv[pos_senha], "--renomear") ||
+             igual_ci(argv[pos_senha], "--rename") || igual_ci(argv[pos_senha], "--sem-renomear") ||
+             igual_ci(argv[pos_senha], "--email") || igual_ci(argv[pos_senha], "--enviar-email")))) {
+            if (!sypher) {
+                fprintf(stderr, "%s: falta a senha%s depois de %s e de %s: esperada na posicao %d%s\n", programa, desypher || d_curto ? " ou o documento de chave (.key)" : "", flag, zip, pos_senha, desypher || d_curto ? "; e preciso uma senha de exatamente 6 caracteres alfanumericos (letras e numeros) ou um arquivo.key" : "");
+                return 2;
+            }
+            sem_senha = 1;
         }
-        const char *senha = argv[pos_senha];
+        const char *senha = sem_senha ? NULL : argv[pos_senha];
+        if (sypher && senha && !*senha) { senha = NULL; sem_senha = 1; }
+        int d_sypher = 0;
+        if (d_curto) {
+            /* -d: desypher se cifrado com sypher; senao, decript de zip. */
+            unsigned char cab[SYPHER_MAGIC_TAM]; size_t lidos = 0;
+            FILE *f = fopen(zip, "rb"); int erro_abertura = errno;
+            if (f) { lidos = fread(cab, 1, sizeof cab, f); fclose(f); }
+            d_sypher = tem_magic_sypher(cab, lidos);
+            if (!d_sypher && !(lidos >= 2 && cab[0] == 'P' && cab[1] == 'K')) {
+                if (senha && termina_com_key(senha)) {
+                    fprintf(stderr, "%s: documento de chave na posicao %d (%s), mas o arquivo na posicao %d (%s) nao esta cifrado com sypher\n", programa, pos_senha, senha, pos_zip, zip);
+                    return 2;
+                }
+                if (!senha_sypher_valida(senha, flag, pos_senha)) return 2;
+                if (!f) fprintf(stderr, "%s: nao foi possivel abrir %s: %s\n", programa, zip, strerror(erro_abertura));
+                else fprintf(stderr, "%s: %s nao esta cifrado com sypher nem e um zip para -d/--decript\n", programa, zip);
+                return 1;
+            }
+        }
+        {
+            int renomear = 0; int email = 0; const char *chave_caminho = NULL; int modificador = 0;
+            for (int k = 1; k < argc; k++) {
+                if (k == i || k == pos_zip || (k == pos_senha && !sem_senha)) continue;
+                if (igual_ci(argv[k], "--seed")) { seed = 1; modificador = 1; continue; }
+                if (igual_ci(argv[k], "--renomear") || igual_ci(argv[k], "--rename")) { renomear = 1; modificador = 1; continue; }
+                if (igual_ci(argv[k], "--sem-renomear") || igual_ci(argv[k], "--no-rename")) { renomear = -1; modificador = 1; continue; }
+                if (comeca_ci(argv[k], "--key=")) { chave_caminho = argv[k] + 6; modificador = 1; continue; }
+                if (comeca_ci(argv[k], "--chave=")) { chave_caminho = argv[k] + 8; modificador = 1; continue; }
+                if (igual_ci(argv[k], "--email") || igual_ci(argv[k], "--enviar-email")) { email = 1; modificador = 1; continue; }
+                if (igual_ci(argv[k], "--sem-email")) { email = -1; modificador = 1; continue; }
+                if (sypher || desypher || d_sypher) {
+                    fprintf(stderr, "%s: argumento a mais depois da senha: '%s' (posicao %d); uso: %s %s arquivo senha (senha de exatamente 6 caracteres alfanumericos)\n", programa, argv[k], k, programa, flag);
+                    return 2;
+                }
+            }
+            if (modificador && !(sypher || desypher || d_sypher)) {
+                fprintf(stderr, "%s: --seed/--renomear/--key= so valem com -s/--sypher ou -d/--desypher\n", programa);
+                return 2;
+            }
+            if (sypher || desypher || d_sypher) {
+                if ((desypher || d_sypher) && senha && termina_com_key(senha)) {
+                    if (chave_caminho) {
+                        fprintf(stderr, "%s: documento de chave repetido: posicao %d (%s) e --key=%s; informe so um\n", programa, pos_senha, senha, chave_caminho);
+                        return 2;
+                    }
+                    return modo_sypher(zip, NULL, 1, seed, renomear, senha, pos_senha, 0);
+                }
+                if (senha && !senha_sypher_valida(senha, flag, pos_senha)) return 2;
+                return modo_sypher(zip, senha, desypher || d_sypher, seed, renomear, chave_caminho, pos_senha, email > 0);
+            }
+        }
         if (decript) {
             for (int k = 1; k < argc; k++) {
                 if (k == i || k == pos_zip || k == pos_senha) continue;
@@ -1207,8 +1933,8 @@ int main(int argc, char **argv)
         for (size_t j = 1; arg[j] != '\0'; j++) {
             switch (tolower((unsigned char)arg[j])) {
             case 'a': op.somente_acesso = true; break;
-            case 'c': case 'd':
-                fprintf(stderr, "%s: -%c/--%s da posicao %d precisa vir sozinho, seguido de nome.zip e senha%s\n", programa, arg[j], arg[j] == 'c' || arg[j] == 'C' ? "cripto" : "decript", i, arg[j] == 'c' || arg[j] == 'C' ? " e dos arquivos" : "");
+            case 'c': case 'd': case 's':
+                fprintf(stderr, "%s: -%c/--%s da posicao %d precisa vir sozinho, seguido de arquivo e senha%s\n", programa, arg[j], tolower((unsigned char)arg[j]) == 'c' ? "cripto" : tolower((unsigned char)arg[j]) == 's' ? "sypher" : "desypher/decript", i, arg[j] == 'c' || arg[j] == 'C' ? " e dos arquivos" : "");
                 return 2;
             case 'u': op.uniao = true; op.pos_uniao = i; break;
             case 'i': op.inserir = true; op.pos_inserir = i; break;
