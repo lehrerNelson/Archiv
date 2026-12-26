@@ -4,8 +4,8 @@ summary: touch em C com -u, -iP e criptografia
 description: |
   Archiv cria arquivos e atualiza horarios (touch), une documentos com -u,
   insere/imprime "Via Lactea", de Olavo Bilac, com -iP e cifra arquivos.
-# TODO: definir licenca no repositorio antes de publicar na Snap Store.
-license: LicenseRef-Proprietary
+
+license: MIT
 grade: stable
 confinement: strict
 base: core24

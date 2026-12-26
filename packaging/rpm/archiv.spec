@@ -2,8 +2,8 @@ Name:           archiv
 Version:        1.3
 Release:        1%{?dist}
 Summary:        touch em C com -u, -iP e criptografia
-# TODO: definir a licenca no repositorio antes de publicar (Fedora/COPR).
-License:        LicenseRef-Proprietary
+
+License:        MIT
 URL:            https://github.com/lehrerNelson/Archiv
 Source0:        %{url}/archive/refs/tags/v%{version}/Archiv-%{version}.tar.gz
 BuildRequires:  gcc
@@ -27,7 +27,9 @@ make check
 
 %files
 %{_bindir}/archiv
+%license LICENSE
 %{_datadir}/doc/archiv/README.md
+%{_datadir}/doc/archiv/LICENSE
 
 %changelog
 * Sat Dec 26 2026 Nelson <almeida.junior.nelson@escola.pr.gov.br> - 1.3-1

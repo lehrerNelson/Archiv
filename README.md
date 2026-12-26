@@ -284,3 +284,8 @@ Perdeste o senso! E eu vos direi, no entanto,
 ```
 
 > “Amai para entendê-las! / Pois só quem ama pode ter ouvido / Capaz de ouvir e de entender estrelas.”
+
+## Licença
+
+MIT — Copyright (c) 2026 Nelson. Veja [LICENSE](LICENSE).
+

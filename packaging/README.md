@@ -15,8 +15,8 @@ Todos os canais usam o `Makefile` da raiz (`make`, `make check`,
 
 ## Antes de publicar em qualquer loja
 
-1. Definir a licenca: o repositorio nao tem `LICENSE`; os arquivos marcam
-   `custom`/`LicenseRef-Proprietary`/TODO em vez de inventar uma licenca.
+1. Licenca MIT definida em `../LICENSE` (Copyright (c) 2026 Nelson);
+   os manifestos marcam `MIT` (AUR, Debian, RPM, Snap e Flatpak).
 2. Criar a tag `v1.3` (as fontes apontam para
    `archive/refs/tags/v1.3.tar.gz` / `tag: v1.3`) e, no AUR, trocar
    `sha256sums=('SKIP')` pelo checksum real (`updpkgsums`).

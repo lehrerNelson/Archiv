@@ -5,8 +5,8 @@ pkgrel=1
 pkgdesc="touch em C com -u, -iP (Via Lactea, de Olavo Bilac) e criptografia"
 arch=('x86_64' 'aarch64')
 url="https://github.com/lehrerNelson/Archiv"
-# TODO: definir a licenca no repositorio (LICENSE) antes de publicar no AUR.
-license=('custom')
+
+license=('MIT')
 depends=('glibc')
 makedepends=('gcc' 'make')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
@@ -15,4 +15,4 @@ sha256sums=('SKIP')
 
 build() { cd "Archiv-$pkgver"; make PREFIX=/usr; }
 check() { cd "Archiv-$pkgver"; make check; }
-package() { cd "Archiv-$pkgver"; make install DESTDIR="$pkgdir" PREFIX=/usr; }
+package() { cd "Archiv-$pkgver"; make install DESTDIR="$pkgdir" PREFIX=/usr; install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"; }

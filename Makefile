@@ -19,9 +19,10 @@ test: check
 install: archiv
 	install -Dm755 archiv $(DESTDIR)$(BINDIR)/archiv
 	install -Dm644 README.md $(DESTDIR)$(DOCDIR)/README.md
+	install -Dm644 LICENSE $(DESTDIR)$(DOCDIR)/LICENSE
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/archiv $(DESTDIR)$(DOCDIR)/README.md
+	rm -f $(DESTDIR)$(BINDIR)/archiv $(DESTDIR)$(DOCDIR)/README.md $(DESTDIR)$(DOCDIR)/LICENSE
 
 clean:
 	rm -f archiv

@@ -4,7 +4,7 @@
   <name>Archiv</name>
   <summary>touch em C com -u, -iP e criptografia</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-Proprietary</project_license>
+  <project_license>MIT</project_license>
   <developer id="io.github.lehrerNelson"><name>Nelson</name></developer>
   <url type="homepage">https://github.com/lehrerNelson/Archiv</url>
   <description><p>Cria arquivos e atualiza horarios, une documentos, insere Via Lactea de Olavo Bilac e cifra arquivos.</p></description>
