@@ -220,7 +220,8 @@ static void uso(FILE *saida)
         "  -t, --tora SKIP [SAIDA]  imprime as letras da Tora embutidas,\n"
         "                   destacando no terminal uma a cada SKIP letras\n"
         "                   (SKIP numerico, pode ser negativo); SAIDA\n"
-        "                   opcional grava copia simples, sem cores\n"
+        "                   opcional grava copia simples, sem cores;\n"
+        "                   progresso no terminal (stderr)\n"
         "  -c, --cipher ARQUIVO [SENHA]  cria ARQUIVO.zip cifrado (ZipCrypto);\n"
         "        SENHA com exatamente 6 caracteres alfanumericos. Sem senha,\n"
         "        o conteudo do arquivo e a seed e a chave vai no .key.\n"
@@ -453,7 +454,9 @@ static void manual(void)
         "              modo que as destacadas formam uma coluna. SAIDA\n"
         "              e opcional: grava tambem uma copia simples, sem\n"
         "              cores, nesse arquivo. Sem terminal (redirecionado),\n"
-        "              a saida padrao tambem sai sem cores.\n"
+        "              a saida padrao tambem sai sem cores. O progresso (letras,\n"
+        "              porcentagem e barra) aparece no terminal, em stderr,\n"
+        "              sem poluir a saida nem o arquivo.\n"
         "\n"
         "       -m, --man, --manual, -h, --help\n"
 "              Mostra esta pagina de manual e termina. Atenção: -m e o\n"
@@ -2511,6 +2514,19 @@ static void tora_letra(FILE *f, char cod, int destaque, int cor)
     if (cor && destaque) { fputc(27, f); fputs("[0m", f); }
 }
 
+/* Progresso no terminal (stderr, para nao poluir a saida nem o
+ * arquivo): Tora: feitas/total (pct%) [####----] */
+static void tora_progresso(size_t feitas, size_t total)
+{
+    char barra[31];
+    size_t cheio = total ? feitas * 30 / total : 30, k;
+    for (k = 0; k < 30; k++) barra[k] = k < cheio ? '#' : '-';
+    barra[30] = '\0';
+    fprintf(stderr, "\rTora: %zu/%zu (%3zu%%) [%s]", feitas, total,
+            total ? feitas * 100 / total : 100, barra);
+    fflush(stderr);
+}
+
 static int modo_tora(int argc, char **argv)
 {
     const char *arg, *skip_txt = NULL, *saida_nome = NULL;
@@ -2518,7 +2534,7 @@ static int modo_tora(int argc, char **argv)
     long long skip, passo;
     size_t i, total = strlen(TORA_LETRAS);
     long largura;
-    int idx = 2, cor = 0, erro = 0;
+    int idx = 2, cor = 0, progresso = 0, erro = 0;
     FILE *saida = NULL;
     if (argc < 2) return -1;
     arg = argv[1];
@@ -2570,6 +2586,7 @@ static int modo_tora(int argc, char **argv)
     }
 #if defined(_WIN32)
     cor = _isatty(_fileno(stdout));
+    progresso = _isatty(_fileno(stderr));
     if (cor) {
         HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
         DWORD modo = 0;
@@ -2579,11 +2596,13 @@ static int modo_tora(int argc, char **argv)
     }
 #else
     cor = isatty(STDOUT_FILENO);
+    progresso = isatty(STDERR_FILENO);
 #endif
     largura = (passo >= 2 && passo <= 120) ? (long)passo : 72;
     for (i = 0; i < total; i++) {
         int destaque = skip > 0 ? (i % (size_t)passo == 0)
                                 : ((total - 1 - i) % (size_t)passo == 0);
+        if (progresso && i % 4096 == 0) tora_progresso(i, total);
         tora_letra(stdout, TORA_LETRAS[i], destaque, cor);
         if (saida) tora_letra(saida, TORA_LETRAS[i], 0, 0);
         if ((long)(i % (size_t)largura) == largura - 1 || i + 1 == total) {
@@ -2591,6 +2610,7 @@ static int modo_tora(int argc, char **argv)
             if (saida) fputc('\n', saida);
         }
     }
+    if (progresso) { tora_progresso(total, total); fputc('\n', stderr); }
     if (fflush(stdout) != 0 || ferror(stdout)) erro = 1;
     if (saida && (fflush(saida) != 0 || ferror(saida))) erro = 1;
     if (saida && fclose(saida) != 0) erro = 1;
