@@ -581,6 +581,9 @@ static bool definir_referencia(struct opcoes *op, const char *valor)
 #if defined(_WIN32)
     op->referencia[0].tv_sec = st.st_atime; op->referencia[0].tv_nsec = 0;
     op->referencia[1].tv_sec = st.st_mtime; op->referencia[1].tv_nsec = 0;
+#elif defined(__APPLE__)
+    op->referencia[0] = st.st_atimespec;
+    op->referencia[1] = st.st_mtimespec;
 #else
     op->referencia[0] = st.st_atim;
     op->referencia[1] = st.st_mtim;
