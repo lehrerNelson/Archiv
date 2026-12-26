@@ -2748,6 +2748,7 @@ int main(int argc, char **argv)
 
     if (argc > 0 && argv[0][0] != '\0')
         programa = argv[0];
+    { int r_tora = modo_tora(argc, argv); if (r_tora >= 0) return r_tora; }
     { int r_zip = modo_zip(argc, argv); if (r_zip >= 0) return r_zip; }
 
     for (int i = 1; i < argc; i++) {
