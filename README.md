@@ -27,13 +27,15 @@ cc -std=c11 -Wall -Wextra -O2 -o archiv archiv.c
 ```text
 archiv [OPÇÕES] ARQUIVO...                    (touch, o padrão)
 archiv -u|--union PRIMEIRO SEGUNDO [TERCEIRO...]
+archiv -c|--cripto NOME.zip SENHA ARQUIVO...
+archiv -d|--decript ARQUIVO.zip SENHA
 archiv -i|--insert ARQUIVO...
 archiv -P|--Poem [ARQUIVO...]
 archiv -iP [ARQUIVO...]
 archiv -m|--man
 ```
 
-As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm depois de `--`. As opções curtas podem ser combinadas, como em `-iP` ou `-cu`. Todas as flags têm forma longa, e as formas longas funcionam: `--union`, `--insert`, `--Poem`, `--man`, `--touch`, `--access-only`, `--modification-only`, `--no-create`, `--reference`, `--time` e `--version`.
+As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm depois de `--`. As opções curtas podem ser combinadas, como em `-iP` ou `--no-create -u`. Todas as flags têm forma longa, e as formas longas funcionam: `--union`, `--insert`, `--Poem`, `--man`, `--touch`, `--access-only`, `--modification-only`, `--no-create`, `--reference`, `--time` e `--version`.
 
 ### Touch (o padrão)
 
@@ -49,7 +51,7 @@ As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm
 ./archiv --modification-only nota.txt
 
 # Não cria o arquivo, caso ele não exista
-./archiv -c talvez.txt            # ou --no-create
+./archiv --no-create talvez.txt            # ou --no-create
 
 # Copia os horários de um arquivo de referência
 ./archiv -r original.txt copia.txt
@@ -75,7 +77,7 @@ dois
 três
 ```
 
-Se `primeiro.txt` ainda não existir, ele é criado (salvo com `-c`/`--no-create`, que faz o programa recusar a união). É preciso informar pelo menos dois arquivos. Listar o próprio `primeiro.txt` entre os arquivos a acrescentar é recusado, para o arquivo não crescer sem fim; os outros arquivos da lista ainda são acrescentados.
+Se `primeiro.txt` ainda não existir, ele é criado (salvo com `--no-create`, que faz o programa recusar a união). É preciso informar pelo menos dois arquivos. Listar o próprio `primeiro.txt` entre os arquivos a acrescentar é recusado, para o arquivo não crescer sem fim; os outros arquivos da lista ainda são acrescentados.
 
 ### O poema: `-P` / `--Poem`, `-i` / `--insert` e `-iP`
 
@@ -95,7 +97,33 @@ O poema é **“Via Láctea”**, o soneto de Olavo Bilac (1865–1918, obra em 
 ./archiv -iP
 ```
 
-Na inserção, o poema vem primeiro, seguido de uma linha em branco e do conteúdo anterior do arquivo. Arquivos inexistentes são criados contendo só o poema, salvo com `-c`/`--no-create`, que os ignora. Sem arquivos, `-i`/`--insert` apenas imprime o poema. Com arquivos e sem `-i` nem `-u`, `-P`/`--Poem` imprime o poema e faz o touch dos arquivos. `-u`/`--union` e `-i`/`--insert` não podem ser combinados.
+Na inserção, o poema vem primeiro, seguido de uma linha em branco e do conteúdo anterior do arquivo. Arquivos inexistentes são criados contendo só o poema, salvo com `--no-create`, que os ignora. Sem arquivos, `-i`/`--insert` apenas imprime o poema. Com arquivos e sem `-i` nem `-u`, `-P`/`--Poem` imprime o poema e faz o touch dos arquivos. `-u`/`--union` e `-i`/`--insert` não podem ser combinados.
+
+### Criptografia: `-c` / `--cripto` e `-d` / `--decript`
+
+```sh
+# Cria segredo.zip com os arquivos nomeados, criptografado com ZipCrypto.
+./archiv -c segredo.zip minha-senha a.txt pasta/b.bin
+# ou: ./archiv --cripto segredo.zip minha-senha a.txt pasta/b.bin
+
+# Descriptografa e extrai segredo.zip na pasta atual.
+./archiv -d segredo.zip minha-senha
+# ou: ./archiv --decript segredo.zip minha-senha
+```
+
+O ZipCrypto tradicional (e o CRC32 e a descompressão DEFLATE usados na
+leitura) é implementado do zero, em C puro, no próprio `archiv.c`, sem
+bibliotecas de zip. A extração confere o CRC de cada arquivo e recusa
+senha errada sem extrair nada; também abre zips criptografados com
+DEFLATE feitos por outras ferramentas.
+
+> **Aviso: se perder a senha, o arquivo se perdera, nao ha recuperacao.**
+
+As flags não distinguem maiúsculas de minúsculas: `-C`, `--CRIPTO`, `-D`,
+`--DECRIPT`, `-IP`, `--INSERT`, `--POEM` e `--MAN` também funcionam.
+Erros de uso dizem o que falta e em que posição era esperado, por
+exemplo: `falta a senha depois de -c/--cripto e de x.zip: esperada na
+posicao 3`.
 
 ## Opções
 
@@ -106,10 +134,12 @@ Na inserção, o poema vem primeiro, seguido de uma linha em branco e do conteú
 | `-P`, `--Poem`, `--poem` | Imprime “Via Láctea”. Com arquivos e sem `-i` nem `-u`, imprime o poema e faz o touch dos arquivos. |
 | `-iP` | Imprime o poema e, havendo arquivos, insere-o no início de cada um. Sem arquivos, apenas imprime o poema. Equivale a `--insert --Poem`. |
 | `-m`, `--man`, `--manual`, `-h`, `--help` | Mostra a página de manual completa e termina. |
+| `-c`, `--cripto nome.zip senha arquivo...` | Cria `nome.zip` criptografado com ZipCrypto. **Aviso: se perder a senha, o arquivo se perdera, nao ha recuperacao.** |
+| `-d`, `--decript arquivo.zip senha` | Descriptografa e extrai `arquivo.zip` na pasta atual, conferindo o CRC. |
 | `--touch` | Modo touch explícito; é o comportamento padrão. |
 | `-a`, `--access-only` | No modo touch, altera apenas o horário de acesso. |
 | `--modification-only` | No modo touch, altera apenas o horário de modificação. |
-| `-c`, `--no-create` | Não cria arquivo algum. No touch e na inserção, arquivos inexistentes são ignorados; na união, se o primeiro não existir, a união é recusada. |
+| `--no-create` | Não cria arquivo algum. No touch e na inserção, arquivos inexistentes são ignorados; na união, se o primeiro não existir, a união é recusada. |
 | `-r ARQUIVO`, `--reference=ARQUIVO`, `--reference ARQUIVO` | No modo touch, usa os horários de acesso e modificação de `ARQUIVO` como referência. |
 | `-t STAMP`, `--time=STAMP`, `--time STAMP` | No modo touch, usa `[[CC]AA]MMDDhhmm[.ss]` (hora local) em vez do instante atual. Anos de dois dígitos de 69 a 99 são lidos como 19xx; de 00 a 68, como 20xx. |
 | `--version` | Mostra a versão e termina. |
