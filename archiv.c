@@ -12,11 +12,16 @@
  * -P, --Poem    imprime "Via Lactea" (tambem --poem).
  * -iP           imprime o poema e, havendo arquivos, insere-o neles;
  *               sem arquivos, apenas imprime o poema.
+ * -t, --tora    imprime as letras da Tora embutidas (tora.h), destacando
+ *               no terminal uma a cada SKIP letras; SAIDA opcional
+ *               grava tambem uma copia simples (sem cores) em arquivo.
+ *               Com carimbo [[CC]YY]MMDDhhmm[.ss], -t segue sendo touch.
  * -m, --man     mostra a pagina de manual (tambem --manual, -h, --help).
  *
  * Uso: archiv [OPCOES] ARQUIVO...
  *      archiv -u PRIMEIRO SEGUNDO [TERCEIRO...]
  *      archiv -iP [ARQUIVO...]
+ *      archiv -t SKIP [SAIDA]   (ou --tora SKIP [SAIDA])
  *      archiv --man
  */
 #define _POSIX_C_SOURCE 200809L
@@ -33,6 +38,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "tora.h" /* letras da Tora embutidas (gerado) */
 #include <sys/stat.h>
 #include <time.h>
 #if defined(_WIN32)
@@ -198,6 +204,7 @@ static void uso(FILE *saida)
         "Uso: %s [OPCOES] ARQUIVO...          (touch, o padrao)\n"
         "     %s -u PRIMEIRO SEGUNDO [TERCEIRO...]\n"
         "     %s -iP [ARQUIVO...]\n"
+        "     %s -t SKIP [SAIDA]   (ou --tora SKIP [SAIDA])\n"
         "     %s --man\n\n"
         "Sem -u nem -i, cria cada ARQUIVO, se nao existir, e atualiza\n"
         "seus horarios de acesso e modificacao para o instante atual.\n\n"
@@ -209,6 +216,10 @@ static void uso(FILE *saida)
         "  -i, --insert     insere o poema no inicio de cada ARQUIVO\n"
         "  -P, --Poem       imprime \"Via Lactea\", de Olavo Bilac\n"
         "                   (tambem --poem); -iP imprime e insere\n"
+        "  -t, --tora SKIP [SAIDA]  imprime as letras da Tora embutidas,\n"
+        "                   destacando no terminal uma a cada SKIP letras\n"
+        "                   (SKIP numerico, pode ser negativo); SAIDA\n"
+        "                   opcional grava copia simples, sem cores\n"
         "  -c, --cipher ARQUIVO [SENHA]  cria ARQUIVO.zip cifrado (ZipCrypto);\n"
         "        SENHA com exatamente 6 caracteres alfanumericos. Sem senha,\n"
         "        o conteudo do arquivo e a seed e a chave vai no .key.\n"
@@ -228,7 +239,7 @@ static void uso(FILE *saida)
         "      --touch      modo touch explicito (e o padrao)\n"
         "      --version    mostra a versao e termina\n"
         "  --               encerra a leitura de opcoes\n",
-        programa, programa, programa, programa);
+        programa, programa, programa, programa, programa);
 }
 
 static void manual(void)
@@ -245,6 +256,7 @@ static void manual(void)
 "       archiv -i|--insert ARQUIVO...\n"
 "       archiv -P|--Poem [ARQUIVO...]\n"
 "       archiv -iP [ARQUIVO...]\n"
+        "       archiv -t|--tora SKIP [SAIDA]\n"
 "       archiv -m|--man\n"
 "\n"
 "DESCRICAO\n"
@@ -429,7 +441,20 @@ static void manual(void)
 "              arquivos, insere-o no inicio de cada um. Sem arquivos,\n"
 "              apenas imprime o poema. Equivale a --insert --Poem.\n"
 "\n"
-"       -m, --man, --manual, -h, --help\n"
+"       -t SKIP [SAIDA], --tora SKIP [SAIDA], --tora=SKIP [SAIDA]\n"
+        "              Imprime as letras da Tora embutidas no programa\n"
+        "              (Genesis a Deuteronomio, texto consonantal, sem\n"
+        "              vogais nem espacos), destacando no terminal, em\n"
+        "              cores ANSI, uma a cada SKIP letras (a primeira\n"
+        "              incluida). SKIP e numerico, diferente de zero;\n"
+        "              negativo conta a partir do fim. As linhas tem\n"
+        "              |SKIP| letras quando isso cabe no terminal, de\n"
+        "              modo que as destacadas formam uma coluna. SAIDA\n"
+        "              e opcional: grava tambem uma copia simples, sem\n"
+        "              cores, nesse arquivo. Sem terminal (redirecionado),\n"
+        "              a saida padrao tambem sai sem cores.\n"
+        "\n"
+        "       -m, --man, --manual, -h, --help\n"
 "              Mostra esta pagina de manual e termina. Atenção: -m e o\n"
 "              manual; para alterar so o horario de modificacao, use\n"
 "              --modification-only.\n"
@@ -480,7 +505,14 @@ static void manual(void)
 "              Imprime o poema.\n"
 "\n"
 "       archiv -iP nota.txt\n"
-"              Imprime o poema e insere-o no inicio de nota.txt.\n"
+        "              Imprime o poema e insere-o no inicio de nota.txt\n"
+        "\n"
+        "       archiv -t 50\n"
+        "              Destaca no terminal uma a cada 50 letras da Tora.\n"
+        "       archiv --tora -50 tora.txt\n"
+        "              O mesmo, contando do fim, e grava copia simples\n"
+        "              (sem cores) em tora.txt.\n"
+"              \n"
 "\n"
 "       archiv -t 202612252041 nota.txt\n"
 "              Fixa os horarios de nota.txt nessa data e hora.\n"
@@ -2439,6 +2471,131 @@ static int modo_decipher_zip(int argc, char **argv) {
         return extrai_zip(arquivo, 2, chave_cifra, 3);
     }
     return -1;
+}
+
+/* ---------------- Tora (-t, --tora) ---------------- */
+/* Imprime as letras da Tora embutidas (TORA_LETRAS, de tora.h),
+ * destacando no terminal uma a cada SKIP letras. SAIDA opcional
+ * grava tambem uma copia simples, sem cores. Retorna -1 se nao for
+ * este modo. Com carimbo [[CC]AA]MMDDhhmm[.ss], -t continua sendo
+ * o touch; por isso -t so entra aqui com SKIP numerico que nao
+ * tenha a forma de carimbo. */
+static int tora_eh_numero(const char *s)
+{
+    if (*s == '+' || *s == '-') s++;
+    if (!*s) return 0;
+    for (; *s; s++) if (!isdigit((unsigned char)*s)) return 0;
+    return 1;
+}
+
+static int tora_eh_carimbo(const char *s)
+{
+    size_t i, n = strlen(s), ponto = n;
+    for (i = 0; i < n; i++) {
+        if (s[i] == '.') { ponto = i; break; }
+        if (!isdigit((unsigned char)s[i])) return 0;
+    }
+    if (ponto != 8 && ponto != 10 && ponto != 12) return 0;
+    if (ponto == n) return 1;
+    return n == ponto + 3 && isdigit((unsigned char)s[ponto + 1]) &&
+           isdigit((unsigned char)s[ponto + 2]);
+}
+
+static void tora_letra(FILE *f, char cod, int destaque, int cor)
+{
+    unsigned cp = 0x05D0u + (unsigned)(cod - 'A');
+    if (cor && destaque) { fputc(27, f); fputs("[1;43;30m", f); }
+    fputc((int)(0xC0u | (cp >> 6)), f);
+    fputc((int)(0x80u | (cp & 0x3Fu)), f);
+    if (cor && destaque) { fputc(27, f); fputs("[0m", f); }
+}
+
+static int modo_tora(int argc, char **argv)
+{
+    const char *arg, *skip_txt = NULL, *saida_nome = NULL;
+    char *fim = NULL;
+    long long skip, passo;
+    size_t i, total = strlen(TORA_LETRAS);
+    long largura;
+    int idx = 2, cor = 0, erro = 0;
+    FILE *saida = NULL;
+    if (argc < 2) return -1;
+    arg = argv[1];
+    if (igual_ci(arg, "--tora") || igual_ci(arg, "--torah")) {
+        if (argc < 3) {
+            fprintf(stderr, "%s: --tora exige SKIP numerico\n", programa);
+            uso(stderr);
+            return 2;
+        }
+        skip_txt = argv[2];
+        idx = 3;
+    } else if (comeca_ci(arg, "--torah=")) {
+        skip_txt = arg + 8;
+    } else if (comeca_ci(arg, "--tora=")) {
+        skip_txt = arg + 7;
+    } else if (strcmp(arg, "-t") == 0) {
+        if (argc < 3 || !tora_eh_numero(argv[2]) ||
+            tora_eh_carimbo(argv[2]))
+            return -1; /* touch: -t STAMP */
+        skip_txt = argv[2];
+        idx = 3;
+    } else if (arg[0] == '-' && arg[1] == 't' && arg[2] &&
+               tora_eh_numero(arg + 2) && !tora_eh_carimbo(arg + 2)) {
+        skip_txt = arg + 2;
+    } else {
+        return -1;
+    }
+    if (idx < argc) saida_nome = argv[idx++];
+    if (idx < argc) {
+        fprintf(stderr, "%s: --tora aceita no maximo uma SAIDA\n", programa);
+        uso(stderr);
+        return 2;
+    }
+    errno = 0;
+    skip = strtoll(skip_txt, &fim, 10);
+    if (errno || !fim || *fim || skip == 0) {
+        fprintf(stderr, "%s: SKIP deve ser um numero diferente de zero: %s\n",
+                programa, skip_txt);
+        return 2;
+    }
+    passo = skip < 0 ? -skip : skip;
+    if (saida_nome && strcmp(saida_nome, "-") != 0) {
+        saida = fopen(saida_nome, "wb");
+        if (!saida) {
+            fprintf(stderr, "%s: %s: %s\n", programa, saida_nome,
+                    strerror(errno));
+            return 1;
+        }
+    }
+#if defined(_WIN32)
+    cor = _isatty(_fileno(stdout));
+    if (cor) {
+        HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+        DWORD modo = 0;
+        SetConsoleOutputCP(CP_UTF8);
+        if (GetConsoleMode(h, &modo))
+            SetConsoleMode(h, modo | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    }
+#else
+    cor = isatty(STDOUT_FILENO);
+#endif
+    largura = (passo >= 2 && passo <= 120) ? (long)passo : 72;
+    for (i = 0; i < total; i++) {
+        int destaque = skip > 0 ? (i % (size_t)passo == 0)
+                                : ((total - 1 - i) % (size_t)passo == 0);
+        tora_letra(stdout, TORA_LETRAS[i], destaque, cor);
+        if (saida) tora_letra(saida, TORA_LETRAS[i], 0, 0);
+        if ((long)(i % (size_t)largura) == largura - 1 || i + 1 == total) {
+            fputc('\n', stdout);
+            if (saida) fputc('\n', saida);
+        }
+    }
+    if (fflush(stdout) != 0 || ferror(stdout)) erro = 1;
+    if (saida && (fflush(saida) != 0 || ferror(saida))) erro = 1;
+    if (saida && fclose(saida) != 0) erro = 1;
+    if (erro)
+        fprintf(stderr, "%s: erro ao escrever a saida da Tora\n", programa);
+    return erro ? 1 : 0;
 }
 
 static int modo_zip(int argc, char **argv) {
