@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Archiv
+Comment=touch em C com -u, -iP e criptografia
+Exec=archiv --help
+Terminal=true
+Categories=Utility;

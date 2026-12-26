@@ -1,0 +1,14 @@
+Source: archiv
+Section: utils
+Priority: optional
+Maintainer: Nelson <almeida.junior.nelson@escola.pr.gov.br>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://github.com/lehrerNelson/Archiv
+
+Package: archiv
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: touch em C com -u, -iP e criptografia
+ Cria arquivos e atualiza horarios, une documentos com -u, insere ou
+ imprime Via Lactea, de Olavo Bilac, com -iP e cifra arquivos.

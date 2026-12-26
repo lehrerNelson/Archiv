@@ -1,0 +1,8 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Archiv
+Source: https://github.com/lehrerNelson/Archiv
+
+Files: *
+Copyright: 2026 Nelson
+License: TODO-definir-licenca-no-repositorio
+ O repositorio ainda nao declara uma licenca; definir antes de publicar.
