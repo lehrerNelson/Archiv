@@ -62,6 +62,20 @@ static void imprimir_poema(void)
     fputs(poema, stdout);
 }
 
+static int igual_ci(const char *a, const char *b) {
+    while (*a && *b) {
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
+        a++; b++;
+    }
+    return *a == *b;
+}
+static int comeca_ci(const char *a, const char *prefixo) {
+    while (*prefixo) {
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*prefixo)) return 0;
+        a++; prefixo++;
+    }
+    return 1;
+}
 static void uso(FILE *saida)
 {
     fprintf(saida,
@@ -290,6 +304,8 @@ struct opcoes {
     bool somente_modificacao;
     bool nao_criar;
     bool poema;
+    int pos_uniao;
+    int pos_inserir;
     bool uniao;
     bool inserir;
     bool tem_referencia;
@@ -596,46 +612,45 @@ int main(int argc, char **argv)
             bool referencia = false;
             bool stamp = false;
 
-            if (strcmp(arg, "--man") == 0 ||
-                strcmp(arg, "--manual") == 0 ||
-                strcmp(arg, "--help") == 0) {
+            if (igual_ci(arg, "--man") ||
+                igual_ci(arg, "--manual") ||
+                igual_ci(arg, "--help")) {
                 manual();
                 return 0;
-            } else if (strcmp(arg, "--version") == 0) {
+            } else if (igual_ci(arg, "--version")) {
                 puts("archiv 1.3");
                 return 0;
-            } else if (strcmp(arg, "--union") == 0) {
-                op.uniao = true;
-            } else if (strcmp(arg, "--insert") == 0) {
-                op.inserir = true;
-            } else if (strcmp(arg, "--Poem") == 0 ||
-                       strcmp(arg, "--poem") == 0) {
+            } else if (igual_ci(arg, "--union")) {
+                op.uniao = true; op.pos_uniao = i;
+            } else if (igual_ci(arg, "--insert")) {
+                op.inserir = true; op.pos_inserir = i;
+            } else if (igual_ci(arg, "--Poem") ||
+                       igual_ci(arg, "--poem")) {
                 op.poema = true;
-            } else if (strcmp(arg, "--touch") == 0) {
+            } else if (igual_ci(arg, "--touch")) {
                 /* Modo padrao, dito explicitamente. */
-            } else if (strcmp(arg, "--access-only") == 0) {
+            } else if (igual_ci(arg, "--access-only")) {
                 op.somente_acesso = true;
-            } else if (strcmp(arg, "--modification-only") == 0) {
+            } else if (igual_ci(arg, "--modification-only")) {
                 op.somente_modificacao = true;
-            } else if (strcmp(arg, "--no-create") == 0) {
+            } else if (igual_ci(arg, "--no-create")) {
                 op.nao_criar = true;
-            } else if (strcmp(arg, "--reference") == 0) {
+            } else if (igual_ci(arg, "--reference")) {
                 referencia = true;
-            } else if (strncmp(arg, "--reference=", 12) == 0) {
+            } else if (comeca_ci(arg, "--reference=")) {
                 referencia = true;
                 valor = arg + 12;
-            } else if (strcmp(arg, "--time") == 0 ||
-                       strcmp(arg, "--timestamp") == 0) {
+            } else if (igual_ci(arg, "--time") ||
+                       igual_ci(arg, "--timestamp")) {
                 stamp = true;
-            } else if (strncmp(arg, "--time=", 7) == 0) {
+            } else if (comeca_ci(arg, "--time=")) {
                 stamp = true;
                 valor = arg + 7;
-            } else if (strncmp(arg, "--timestamp=", 12) == 0) {
+            } else if (comeca_ci(arg, "--timestamp=")) {
                 stamp = true;
                 valor = arg + 12;
             } else {
-                fprintf(stderr, "%s: opcao desconhecida: %s\n",
-                        programa, arg);
+                fprintf(stderr, "%s: opcao desconhecida na posicao %d: %s\n", programa, i, arg);
                 uso(stderr);
                 return 2;
             }
@@ -644,8 +659,7 @@ int main(int argc, char **argv)
                 if (valor == NULL) {
                     if (i + 1 >= argc) {
                         fprintf(stderr,
-                                "%s: a opcao %s exige um argumento\n",
-                                programa, arg);
+                                "%s: falta o valor da opcao %s (posicao %d): esperado na posicao %d\n", programa, arg, i, i + 1);
                         return 2;
                     }
                     valor = argv[++i];
@@ -661,12 +675,12 @@ int main(int argc, char **argv)
         }
 
         for (size_t j = 1; arg[j] != '\0'; j++) {
-            switch (arg[j]) {
+            switch (tolower((unsigned char)arg[j])) {
             case 'a': op.somente_acesso = true; break;
             case 'c': op.nao_criar = true; break;
-            case 'u': op.uniao = true; break;
-            case 'i': op.inserir = true; break;
-            case 'P': op.poema = true; break;
+            case 'u': op.uniao = true; op.pos_uniao = i; break;
+            case 'i': op.inserir = true; op.pos_inserir = i; break;
+            case 'p': op.poema = true; break;
             case 'm':
             case 'h': manual(); return 0;
             case 'r':
@@ -674,8 +688,7 @@ int main(int argc, char **argv)
                 const char *valor = arg[j + 1] != '\0' ? arg + j + 1 : NULL;
                 if (valor == NULL) {
                     if (i + 1 >= argc) {
-                        fprintf(stderr, "%s: a opcao -%c exige um argumento\n",
-                                programa, arg[j]);
+                        fprintf(stderr, "%s: falta o valor da opcao -%c (posicao %d): esperado na posicao %d\n", programa, arg[j], i, i + 1);
                         return 2;
                     }
                     valor = argv[++i];
@@ -690,8 +703,7 @@ int main(int argc, char **argv)
                 break;
             }
             default:
-                fprintf(stderr, "%s: opcao desconhecida: -%c\n",
-                        programa, arg[j]);
+                fprintf(stderr, "%s: opcao desconhecida na posicao %d (caractere %d de %s): -%c\n", programa, i, (int)j + 1, arg, arg[j]);
                 uso(stderr);
                 return 2;
             }
@@ -699,8 +711,7 @@ int main(int argc, char **argv)
     }
 
     if (op.uniao && op.inserir) {
-        fprintf(stderr, "%s: -u/--union e -i/--insert nao se combinam\n",
-                programa);
+        fprintf(stderr, "%s: -u/--union (posicao %d) e -i/--insert (posicao %d) nao se combinam\n", programa, op.pos_uniao, op.pos_inserir);
         uso(stderr);
         return 2;
     }
@@ -711,9 +722,7 @@ int main(int argc, char **argv)
     if (op.uniao) {
         if (argc - primeiro_arquivo < 2) {
             fprintf(stderr,
-                    "%s: -u/--union exige pelo menos dois arquivos: "
-                    "o primeiro e um ou mais para acrescentar\n",
-                    programa);
+                    "%s: falta arquivo para -u/--union (posicao %d): sao precisos pelo menos dois arquivos, esperados a partir da posicao %d (o primeiro e um ou mais para acrescentar)\n", programa, op.pos_uniao, primeiro_arquivo);
             uso(stderr);
             return 2;
         }
@@ -735,7 +744,7 @@ int main(int argc, char **argv)
     if (primeiro_arquivo >= argc) {
         if (op.poema)
             return 0;
-        fprintf(stderr, "%s: nenhum arquivo informado\n", programa);
+        fprintf(stderr, "%s: falta o nome de um arquivo: esperado na posicao %d\n", programa, primeiro_arquivo);
         uso(stderr);
         return 2;
     }
