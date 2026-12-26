@@ -125,7 +125,27 @@ Erros de uso dizem o que falta e em que posição era esperado, por
 exemplo: `falta a senha depois de -c/--cripto e de x.zip: esperada na
 posicao 3`.
 
-### Sypher e desypher: `-s` / `--sypher` e `-d` / `--desypher`
+### Cipher e zip: `-c` / `--cipher`, `-z` / `--zip`, `-d` / `--decipher`
+
+```sh
+./archiv -c arquivo senha        # cria arquivo.zip cifrado (senha de 6 caracteres alfanumericos)
+./archiv --cipher arquivo senha  # idem
+./archiv -c arquivo              # sem senha: o conteudo e a seed, sai arquivo.zip
+                                 # cifrado e a chave-senha vai em arquivo.key
+./archiv -z arquivo              # cria arquivo.zip sem cifra
+./archiv --zip arquivo           # idem
+./archiv -cz arquivo [senha]     # cifra e zipa (tambem -c -z, --cipher --zip, -zc)
+./archiv -d arquivo.zip senha    # decifra e extrai na pasta atual
+./archiv --decipher arquivo.zip arquivo.key
+./archiv -d arquivo.zip          # extrai zip sem cifra
+```
+
+A saida nunca sobrescreve um `.zip` ou `.key` existente. No terminal, `-c` sem
+senha pede a senha mascarada; Enter vazio usa a seed do conteudo e entrega a
+chave no `.key`. Guarde o `.key` separado do `.zip`: quem tiver os dois decifra
+sem senha.
+
+### Cipher no proprio lugar (legado: sypher e desypher): `-s` / `--sypher` e `-d` / `--desypher`
 
 ```sh
 # Cifra segredo.txt no próprio lugar (o nome não muda).
@@ -198,8 +218,7 @@ Sem senha no terminal, o sypher/desypher pede a senha num **campo
 mascarado abaixo do rótulo**, exatamente `[      ]` (seis espaços),
 preenchendo um asterisco por caractere digitado até `[******]`, com
 limite de 6 caracteres, eco desligado e Backspace apagando (POSIX e
-Windows). Abaixo do campo aparece um escudo/nabla em gradiente
-vermelho-amarelo em cores ANSI. Ex.: `./archiv -s segredo.txt
+Windows). Ex.: `./archiv -s segredo.txt
 --prompt-senha` ou `./archiv -d segredo.txt --senha-mascarada`. No
 sypher, Enter vazio gera a chave no `.key`.
 

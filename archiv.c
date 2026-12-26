@@ -209,17 +209,15 @@ static void uso(FILE *saida)
         "  -i, --insert     insere o poema no inicio de cada ARQUIVO\n"
         "  -P, --Poem       imprime \"Via Lactea\", de Olavo Bilac\n"
         "                   (tambem --poem); -iP imprime e insere\n"
-        "  -c, --cripto NOME.zip SENHA ARQUIVO...\n"
-            "        Cria NOME.zip criptografado (ZipCrypto) com os arquivos.\n"
-            "        Aviso: se perder a senha, o arquivo se perdera, nao ha recuperacao.\n"
-            "  -d, --decript ARQUIVO.zip SENHA\n"
-              "              -s, --sypher ARQUIVO SENHA\n"
-              "                  Cifra ARQUIVO no proprio lugar; SENHA com exatamente 6\n"
-              "                  caracteres alfanumericos.\n"
-              "              -d, --desypher ARQUIVO SENHA\n"
-              "                  Decifra ARQUIVO cifrado com sypher (progresso ate 100 por cento).\n"
-              ""
-            "        Descriptografa e extrai ARQUIVO.zip na pasta atual.\n"
+        "  -c, --cipher ARQUIVO [SENHA]  cria ARQUIVO.zip cifrado (ZipCrypto);\n"
+        "        SENHA com exatamente 6 caracteres alfanumericos. Sem senha,\n"
+        "        o conteudo do arquivo e a seed e a chave vai no .key.\n"
+        "  -z, --zip ARQUIVO             cria ARQUIVO.zip sem cifra.\n"
+        "  -cz, -c -z, --cipher --zip    cifra e zipa (o mesmo que -c).\n"
+        "  -d, --decipher ARQUIVO.zip [SENHA|.key]\n"
+        "        Decifra e extrai ARQUIVO.zip na pasta atual; sem senha,\n"
+        "        extrai zip sem cifra. Aviso: se perder a senha e o .key,\n"
+        "        o arquivo se perdera, nao ha recuperacao.\n"
             "  -m, --man        mostra a pagina de manual e termina\n"
         "                   (tambem --manual, -h e --help)\n"
         "  -a, --access-only        altera apenas o horario de acesso\n"
@@ -282,8 +280,29 @@ static void manual(void)
 "              contendo so o poema, salvo com --no-create, que os\n"
 "              ignora. Sem arquivos, -i apenas imprime o poema.\n"
 "\n"
+"CIPHER E ZIP (-c/--cipher, -z/--zip, -d/--decipher)\n"
+        "    archiv -c arquivo senha     cria arquivo.zip cifrado com a\n"
+        "    archiv --cipher arquivo senha   senha (6 caracteres\n"
+        "                                alfanumericos, ZipCrypto)\n"
+        "    archiv -c arquivo           sem senha: o proprio conteudo e\n"
+        "                                a seed, sai arquivo.zip cifrado e\n"
+        "                                a chave-senha vai no documento\n"
+        "                                arquivo.key; decifre com\n"
+        "                                archiv -d arquivo.zip arquivo.key\n"
+        "    archiv -z arquivo           cria arquivo.zip sem cifra\n"
+        "    archiv --zip arquivo        idem\n"
+        "    archiv -cz arquivo [senha]  cifra e zipa; tambem -c -z,\n"
+        "                                --cipher --zip e -zc\n"
+        "    archiv -d arquivo.zip senha     decifra e extrai na pasta\n"
+        "    archiv --decipher arquivo.zip arquivo.key   atual; sem senha,\n"
+        "                                extrai zip sem cifra\n"
+        "    A saida nunca sobrescreve um .zip ou .key existente. No\n"
+        "    terminal, -c sem senha pede a senha mascarada: Enter vazio\n"
+        "    usa a seed do conteudo e entrega a chave no .key. Guarde o\n"
+        "    .key separado do .zip: quem tiver os dois decifra sem senha.\n"
+        "\n"
 "CRIPTOGRAFIA\n"
-        "    archiv -c nome.zip senha arquivo...   (ou --cripto)\n"
+        "    archiv --cripto nome.zip senha arquivo...   (legado)\n"
         "        Cria nome.zip com os arquivos nomeados, criptografado com\n"
         "        ZipCrypto tradicional, implementado do zero neste arquivo.\n"
         "        Aviso: se perder a senha, o arquivo se perdera, nao ha recuperacao.\n"
@@ -298,10 +317,10 @@ static void manual(void)
         "    -D, --DECRIPT, -IP, --INSERT e --POEM tambem funcionam.\n"
         "    Erros de uso dizem o que falta e em que posicao era esperado.\n"
         "\n"
-                "SYPHER E DESYPHER (-s/--sypher e -d/--desypher)\n"
+                "CIPHER NO PROPRIO LUGAR (legado: -s/--sypher e -d/--desypher)\n"
         "    archiv -s arquivo senha      cifra arquivo no proprio lugar\n"
         "    archiv --sypher arquivo senha\n"
-        "    archiv -d arquivo senha      decifra arquivo cifrado com sypher\n"
+        "    archiv -d arquivo senha      decifra arquivo cifrado com cipher\n"
         "    archiv --desypher arquivo senha\n"
         "    A senha precisa ter exatamente 6 caracteres alfanumericos\n"
         "    (letras e numeros); asterisco e qualquer outro caractere nao\n"
@@ -340,7 +359,7 @@ static void manual(void)
         "    sem perguntar, --sem-renomear recusa). Aviso: esse nome\n"
         "    revela a data e pode dar pista sobre o conteudo a um atacante.\n"
         "\n"
-                "    DESYPHER COM DOCUMENTO DE CHAVE:\n"
+                "    DECIPHER COM DOCUMENTO DE CHAVE:\n"
         "    archiv -d arquivo.zip arquivo.key\n"
         "    archiv --desypher arquivo.zip arquivo.key\n"
         "    O .key vai no lugar da senha (posicao da senha); erros dizem\n"
@@ -366,11 +385,10 @@ static void manual(void)
         "    (Ctrl+C cancela a espera). O bloqueio de 24 horas nao anima:\n"
         "    apenas mostra o tempo restante e sai.\n"
         "\n"
-                "    SENHA MASCARADA: sem senha no terminal, o sypher/desypher\n"
+                "    SENHA MASCARADA: sem senha no terminal, o cipher/decipher\n"
         "    pede a senha num campo abaixo do rotulo, mostrando um\n"
         "    asterisco por caractere digitado (eco desligado; Backspace\n"
-        "    apaga), com um escudo/nabla em gradiente vermelho-amarelo\n    abaixo do campo. Ex.: archiv -s arquivo --prompt-senha ou\n"
-        "    archiv -d arquivo --senha-mascarada. No sypher, Enter vazio\n"
+        "    archiv -d arquivo --senha-mascarada. No cipher, Enter vazio\n"
         "    gera a chave no .key. Funciona em POSIX e no Windows.\n"
         "\n"
                 "OPCOES\n"
@@ -1023,7 +1041,7 @@ static int cria_zip_criptografado(const char *zip, int pos_zip, const char *senh
         fprintf(stderr, "%s: falta a extensao .zip no nome da posicao %d: %s (esperado algo como nome.zip)\n", programa, pos_zip, zip);
         return 2;
     }
-    if (!*senha) {
+    if (senha && !*senha) {
         fprintf(stderr, "%s: falta a senha: a da posicao %d esta vazia\n", programa, pos_senha);
         return 2;
     }
@@ -1074,24 +1092,28 @@ static int cria_zip_criptografado(const char *zip, int pos_zip, const char *senh
             struct entrada_zip *e = &entradas[i];
             size_t nome_tam = strlen(e->nome);
             e->deslocamento = deslocamento;
-            ok = escreve32(f, 0x04034b50u) && escreve16(f, 20) && escreve16(f, 0x0801) &&
+            ok = escreve32(f, 0x04034b50u) && escreve16(f, 20) && escreve16(f, senha ? 0x0801 : 0x0800) &&
                  escreve16(f, 0) && escreve16(f, e->hora) && escreve16(f, e->data) &&
-                 escreve32(f, e->crc) && escreve32(f, (uint32_t)e->tamanho + 12) &&
+                 escreve32(f, e->crc) && escreve32(f, (uint32_t)e->tamanho + (senha ? 12 : 0)) &&
                  escreve32(f, (uint32_t)e->tamanho) && escreve16(f, (unsigned)nome_tam) && escreve16(f, 0) &&
                  fwrite(e->nome, 1, nome_tam, f) == nome_tam;
-            struct zipcrypto z; zipcrypto_inicia(&z, senha);
-            unsigned char cab[12]; cabecalho_aleatorio(cab, e->crc);
-            for (int k = 0; ok && k < 12; k++) ok = fputc(zipcrypto_cifra(&z, cab[k]), f) != EOF;
-            for (size_t k = 0; ok && k < e->tamanho; k++) ok = fputc(zipcrypto_cifra(&z, e->dados[k]), f) != EOF;
-            deslocamento += (uint32_t)(30 + nome_tam + 12 + e->tamanho);
+            if (senha) {
+                struct zipcrypto z; zipcrypto_inicia(&z, senha);
+                unsigned char cab[12]; cabecalho_aleatorio(cab, e->crc);
+                for (int k = 0; ok && k < 12; k++) ok = fputc(zipcrypto_cifra(&z, cab[k]), f) != EOF;
+                for (size_t k = 0; ok && k < e->tamanho; k++) ok = fputc(zipcrypto_cifra(&z, e->dados[k]), f) != EOF;
+            } else if (ok && e->tamanho) {
+                ok = fwrite(e->dados, 1, e->tamanho, f) == e->tamanho;
+            }
+            deslocamento += (uint32_t)(30 + nome_tam + (senha ? 12 : 0) + e->tamanho);
         }
         uint32_t inicio_central = deslocamento;
         for (int i = 0; ok && i < quantidade; i++) {
             struct entrada_zip *e = &entradas[i];
             size_t nome_tam = strlen(e->nome);
             ok = escreve32(f, 0x02014b50u) && escreve16(f, 0x031e) && escreve16(f, 20) &&
-                 escreve16(f, 0x0801) && escreve16(f, 0) && escreve16(f, e->hora) && escreve16(f, e->data) &&
-                 escreve32(f, e->crc) && escreve32(f, (uint32_t)e->tamanho + 12) &&
+                 escreve16(f, senha ? 0x0801 : 0x0800) && escreve16(f, 0) && escreve16(f, e->hora) && escreve16(f, e->data) &&
+                 escreve32(f, e->crc) && escreve32(f, (uint32_t)e->tamanho + (senha ? 12 : 0)) &&
                  escreve32(f, (uint32_t)e->tamanho) && escreve16(f, (unsigned)nome_tam) &&
                  escreve16(f, 0) && escreve16(f, 0) && escreve16(f, 0) && escreve16(f, 0) &&
                  escreve32(f, 0100644u << 16) && escreve32(f, e->deslocamento) &&
@@ -1108,8 +1130,12 @@ static int cria_zip_criptografado(const char *zip, int pos_zip, const char *senh
             goto fim;
         }
     }
-    printf("Criado %s com %d arquivo(s), criptografado com ZipCrypto.\n", zip, quantidade);
-    printf("Aviso: se perder a senha, o arquivo se perdera, nao ha recuperacao.\n");
+    if (senha) {
+        printf("Criado %s com %d arquivo(s), cifrado com ZipCrypto.\n", zip, quantidade);
+        printf("Aviso: se perder a senha, o arquivo se perdera, nao ha recuperacao.\n");
+    } else {
+        printf("Criado %s com %d arquivo(s), sem cifra.\n", zip, quantidade);
+    }
     resultado = 0;
 fim:
     for (int i = 0; i < quantidade; i++) { free(entradas[i].nome); free(entradas[i].dados); }
@@ -1144,10 +1170,6 @@ struct saida_zip { char *nome; unsigned char *dados; size_t tamanho; int pasta; 
 static int extrai_zip(const char *zip, int pos_zip, const char *senha, int pos_senha) {
     if (!termina_zip(zip)) {
         fprintf(stderr, "%s: falta a extensao .zip no nome da posicao %d: %s (esperado algo como arquivo.zip)\n", programa, pos_zip, zip);
-        return 2;
-    }
-    if (!*senha) {
-        fprintf(stderr, "%s: falta a senha: a da posicao %d esta vazia\n", programa, pos_senha);
         return 2;
     }
     size_t tamanho = 0;
@@ -1198,6 +1220,10 @@ static int extrai_zip(const char *zip, int pos_zip, const char *senha, int pos_s
             size_t conteudo_tam = comp;
             unsigned char *decifrado = NULL;
             if (flags & 1) {
+                if (!senha || !*senha) {
+                    fprintf(stderr, "%s: %s esta cifrado; falta a senha ou o documento .key na posicao %d\n", programa, zip, pos_senha);
+                    free(nome); goto fim;
+                }
                 if (comp < 12) goto invalido;
                 decifrado = malloc(comp - 12 ? comp - 12 : 1);
                 if (!decifrado) goto fim;
@@ -1354,7 +1380,7 @@ static void mostrar_progresso(int porcento) {
     char barra[21]; int cheios = porcento / 5;
     for (int i = 0; i < 20; i++) barra[i] = i < cheios ? '#' : '-';
     barra[20] = '\0';
-    printf("\rdesypher: [%s] %d%%", barra, porcento);
+    printf("\rdecipher: [%s] %d%%", barra, porcento);
     if (porcento >= 100) printf("\n");
     fflush(stdout);
 }
@@ -1490,13 +1516,13 @@ static int verificar_bloqueio(const char *arquivo) {
            Bloqueio de 24 h: so mostra o restante e sai. */
         if (resta <= 5 * 60 &&
             (isatty(STDOUT_FILENO) || getenv("ARCHIV_ESPERA_ANIMADA"))) {
-            fprintf(stderr, "desypher de %s em pausa apos %d tentativa(s) errada(s); "
+            fprintf(stderr, "decipher de %s em pausa apos %d tentativa(s) errada(s); "
                 "aguardando %lld min %lld s (Ctrl+C cancela)\n",
                 arquivo, tentativas, resta / 60, resta % 60);
             animar_espera_bloqueio(ate);
             return 0;
         }
-        fprintf(stderr, "erro: desypher de %s bloqueado apos %d tentativa(s) errada(s); "
+        fprintf(stderr, "erro: decipher de %s bloqueado apos %d tentativa(s) errada(s); "
             "tente novamente em %lld min %lld s\n", arquivo, tentativas, resta / 60, resta % 60);
         return 1;
     }
@@ -1554,7 +1580,7 @@ static int escrever_documento_chave(const char *chave, const char *arquivo_final
     FILE *f = fdopen(fd, "w");
     if (!f) { close(fd); unlink(chave); return -1; }
     time_t agora = time(NULL); struct tm tmv; localtime_r(&agora, &tmv);
-    fprintf(f, "ARCHIV SYPHER KEY\n");
+    fprintf(f, "ARCHIV CIPHER KEY\n");
     fprintf(f, "versao: %d%s\n", tem_seed ? 2 : 1, tem_seed ? " (seed/convergente)" : "");
     fprintf(f, "arquivo: %s\n", arquivo_final);
     fprintf(f, "data: %02d/%02d/%04d\n", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900);
@@ -1564,7 +1590,7 @@ static int escrever_documento_chave(const char *chave, const char *arquivo_final
     for (const unsigned char *q = (const unsigned char *)chave_cifra; *q; q++)
         fprintf(f, "%02x", *q);
     fprintf(f, "\n");
-    fprintf(f, "uso: archiv -d/--desypher %s %s (este .key no lugar da senha)\n",
+    fprintf(f, "uso: archiv -d/--decipher %s %s (este .key no lugar da senha)\n",
             arquivo_final, chave);
     fprintf(f, "aviso: quem tiver este documento .key e o arquivo cifrado "
                "decifra sem a senha; guarde o .key separado do zip/arquivo "
@@ -1777,12 +1803,12 @@ static int modo_sypher(const char *arquivo, const char *senha, int desypher,
     if (rc != 0) return rc;
     int versao = versao_sypher(dados, tam);
     if (!desypher && versao) {
-        fprintf(stderr, "erro: %s ja esta cifrado com sypher; use -d/--desypher\n", arquivo);
+        fprintf(stderr, "erro: %s ja esta cifrado com cipher; use -d/--decipher\n", arquivo);
         free(dados); return 1;
     }
     if (desypher && !versao) {
-        if (!senha) fprintf(stderr, "erro: %s nao esta cifrado com sypher; documento de chave na posicao %d (%s) nao pode decifra-lo\n", arquivo, pos_chave, chave_caminho ? chave_caminho : "(.key)");
-        else fprintf(stderr, "erro: %s nao esta cifrado com sypher\n", arquivo);
+        if (!senha) fprintf(stderr, "erro: %s nao esta cifrado com cipher; documento de chave na posicao %d (%s) nao pode decifra-lo\n", arquivo, pos_chave, chave_caminho ? chave_caminho : "(.key)");
+        else fprintf(stderr, "erro: %s nao esta cifrado com cipher\n", arquivo);
         free(dados); return 1;
     }
     if (!desypher) {
@@ -1822,7 +1848,7 @@ static int modo_sypher(const char *arquivo, const char *senha, int desypher,
                 free(chave); chave = nome_com_extensao_key(final);
             }
         }
-        printf("%s: cifrado com sypher%s (%zu bytes)\n", final, seed ? " seed" : "", tam);
+        printf("%s: cifrado com cipher%s (%zu bytes)\n", final, seed ? " seed" : "", tam);
         if (sem_senha)
             printf("sem senha de 6 caracteres: chave gerada e entregue no documento .key\n");
         if (seed) {
@@ -1850,7 +1876,7 @@ static int modo_sypher(const char *arquivo, const char *senha, int desypher,
     if (!senha) {
         if (!chave_caminho || ler_chave_documento(chave_caminho, chave_cifra, sizeof chave_cifra) != 0) {
             fprintf(stderr, "erro: documento de chave invalido ou ausente na posicao %d: %s "
-                "nao contem uma linha 'key:' valida; esperado archiv -d/--desypher arquivo arquivo.key\n",
+                "nao contem uma linha 'key:' valida; esperado archiv -d/--decipher arquivo arquivo.key\n",
                 pos_chave, chave_caminho ? chave_caminho : "(.key)");
             free(dados); return 1;
         }
@@ -1888,7 +1914,7 @@ static int modo_sypher(const char *arquivo, const char *senha, int desypher,
     }
     rc = gravar_arquivo_atomico(arquivo, saida, tam_saida, permissoes);
     free(saida); free(dados);
-    if (rc == 0) { estado_gravar(arquivo, 0, 0); printf("%s: decifrado com desypher (%zu bytes)\n", arquivo, tam_saida); }
+    if (rc == 0) { estado_gravar(arquivo, 0, 0); printf("%s: decifrado com decipher (%zu bytes)\n", arquivo, tam_saida); }
     return rc;
 }
 
@@ -1898,12 +1924,8 @@ static int modo_sypher(const char *arquivo, const char *senha, int desypher,
 #include <termios.h>
 #endif
 static int ler_senha_mascarada(char *saida, size_t cap, int sypher) {
-    printf("Senha (6 caracteres alfanumericos%s):\n[      ]\n"
-           "\033[1;31m\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\033[0m\n"
-           " \033[38;5;208m\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\033[0m\n"
-           "  \033[1;33m\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\033[0m\n"
-           "   \033[33m\xE2\x96\xBC\033[0m\033[4A\033[1C",
-           sypher ? "; Enter vazio gera uma chave no .key" : "");
+    printf("Cipher, digite uma senha com seis caracteres alfanumericos%s:\n[      ]\r[ ",
+           sypher ? "; se deixar em branco, uso o proprio arquivo como seed e lhe entrego a chave-senha no documento .key" : "");
     fflush(stdout);
     size_t n = 0;
 #if defined(_WIN32)
@@ -1950,7 +1972,7 @@ static int ler_senha_mascarada(char *saida, size_t cap, int sypher) {
 #else
     if (terminal) tcsetattr(STDIN_FILENO, TCSANOW, &original);
 #endif
-    printf("\033[4B\n");
+    printf("\n");
     fflush(stdout);
     saida[n] = '\0';
     return resultado;
@@ -1959,7 +1981,143 @@ static int deve_pedir_senha_mascarada(int forcado) {
     return forcado || getenv("ARCHIV_SENHA_MASCARADA") ||
            (isatty(STDIN_FILENO) && isatty(STDOUT_FILENO));
 }
+
+/* Cipher/zip (sintaxe nova):
+ *   archiv -c arquivo [senha]        cria arquivo.zip cifrado com a senha
+ *   archiv --cipher arquivo [senha]  idem; sem senha, o proprio conteudo
+ *                                    e a seed e a chave vai no .key
+ *   archiv -z arquivo                cria arquivo.zip sem cifra
+ *   archiv --zip arquivo             idem
+ *   archiv -cz arquivo [senha]       cifra e zipa (tambem -c -z,
+ *                                    --cipher --zip, -zc)
+ * Devolve -1 quando nenhum desses modos foi pedido (segue o legado). */
+static int modo_cipher_zip(int argc, char **argv) {
+    int cipher = 0, zipar = 0, prompt = 0;
+    const char *operandos[4]; int posicoes[4]; int n_op = 0;
+    for (int i = 1; i < argc; i++) {
+        const char *a = argv[i];
+        if (igual_ci(a, "--cipher")) { cipher = 1; continue; }
+        if (igual_ci(a, "--zip")) { zipar = 1; continue; }
+        if (igual_ci(a, "--prompt-senha") || igual_ci(a, "--senha-mascarada") ||
+            igual_ci(a, "--masked-password")) { prompt = 1; continue; }
+        if (a[0] == '-' && a[1] && !a[2] &&
+            (a[1] == 'c' || a[1] == 'C' || a[1] == 'z' || a[1] == 'Z')) {
+            if (a[1] == 'c' || a[1] == 'C') cipher = 1; else zipar = 1;
+            continue;
+        }
+        if (a[0] == '-' && a[2] && !a[3] &&
+            (((a[1] == 'c' || a[1] == 'C') && (a[2] == 'z' || a[2] == 'Z')) ||
+             ((a[1] == 'z' || a[1] == 'Z') && (a[2] == 'c' || a[2] == 'C')))) {
+            cipher = 1; zipar = 1; continue;
+        }
+        if (n_op < 4) { operandos[n_op] = a; posicoes[n_op] = i; }
+        n_op++;
+    }
+    if (!cipher && !zipar) return -1;
+    const char *flag = cipher ? "-c/--cipher" : "-z/--zip";
+    if (n_op == 0) {
+        fprintf(stderr, "%s: falta o arquivo depois de %s: esperado na posicao %d (uso: %s %s arquivo%s)\n",
+                programa, flag, argc, programa, flag, cipher ? " [senha]" : "");
+        return 2;
+    }
+    if (n_op > (cipher ? 2 : 1)) {
+        fprintf(stderr, "%s: argumento a mais na posicao %d: '%s' (uso: %s %s arquivo%s)\n",
+                programa, posicoes[cipher ? 2 : 1], operandos[cipher ? 2 : 1],
+                programa, flag, cipher ? " [senha]" : "");
+        return 2;
+    }
+    const char *arquivo = operandos[0];
+    const char *senha = n_op == 2 ? operandos[1] : NULL;
+    if (senha && !*senha) senha = NULL;
+    char senha_digitada[64] = "";
+    if (cipher && !senha && deve_pedir_senha_mascarada(prompt)) {
+        if (ler_senha_mascarada(senha_digitada, sizeof senha_digitada, 1) != 0) {
+            fprintf(stderr, "%s: entrada de senha cancelada\n", programa);
+            return 2;
+        }
+        if (*senha_digitada) senha = senha_digitada;
+    }
+    if (senha && !senha_sypher_valida(senha, flag, posicoes[1])) return 2;
+    size_t tam_nome = strlen(arquivo);
+    char *saida = malloc(tam_nome + 5);
+    if (!saida) { fprintf(stderr, "erro: sem memoria\n"); return 1; }
+    memcpy(saida, arquivo, tam_nome); memcpy(saida + tam_nome, ".zip", 5);
+    if (access(saida, F_OK) == 0) {
+        fprintf(stderr, "%s: %s ja existe; nao vou sobrescreve-lo\n", programa, saida);
+        free(saida); return 1;
+    }
+    char *arquivos[1] = { (char *)arquivo };
+    int pos_arquivo[1] = { posicoes[0] };
+    if (!cipher) {
+        int r = cria_zip_criptografado(saida, posicoes[0], NULL, posicoes[0],
+                                       arquivos, pos_arquivo, 1);
+        free(saida); return r;
+    }
+    if (senha) {
+        int r = cria_zip_criptografado(saida, posicoes[0], senha, posicoes[1],
+                                       arquivos, pos_arquivo, 1);
+        free(saida); return r;
+    }
+    /* Sem senha: o proprio conteudo e a seed; a chave derivada cifra o
+       zip e vai no documento .key, entregue a quem cifrou. */
+    unsigned char *dados = NULL; size_t tam = 0; mode_t permissoes = 0644;
+    int rc = ler_arquivo_inteiro(arquivo, &dados, &tam, &permissoes);
+    if (rc != 0) { free(saida); return rc; }
+    uint64_t seed = seed_de_conteudo(dados, tam);
+    free(dados);
+    char chave_cifra[64];
+    snprintf(chave_cifra, sizeof chave_cifra, "seed:%016llx",
+             (unsigned long long)seed);
+    char *chave = nome_com_extensao_key(saida);
+    if (!chave || access(chave, F_OK) == 0) {
+        fprintf(stderr, "%s: o documento de chave %s ja existe; nao vou sobrescreve-lo nem cifrar %s\n",
+                programa, chave ? chave : "(.key)", arquivo);
+        free(chave); free(saida); return 1;
+    }
+    rc = cria_zip_criptografado(saida, posicoes[0], chave_cifra, posicoes[0],
+                                arquivos, pos_arquivo, 1);
+    if (rc != 0) { free(chave); free(saida); return rc; }
+    if (escrever_documento_chave(chave, saida, 1, seed, chave_cifra) != 0) {
+        fprintf(stderr, "erro: %s foi criado, mas nao foi possivel criar o documento de chave %s\n",
+                saida, chave);
+        free(chave); free(saida); return 1;
+    }
+    printf("sem senha: o conteudo de %s foi a seed; chave-senha entregue em %s\n",
+           arquivo, chave);
+    printf("decifre com: %s -d %s %s\n", programa, saida, chave);
+    fprintf(stderr, "aviso: guarde %s separado de %s; quem tiver os dois decifra sem senha. "
+                    "A seed vem do conteudo: conteudo igual gera a mesma chave.\n",
+            chave, saida);
+    free(chave); free(saida);
+    return 0;
+}
+
+/* Decipher de zip: -d/--decipher arquivo.zip [senha|.key]; sem senha,
+   extrai zip sem cifra. Devolve -1 para os demais casos (legado). */
+static int modo_decipher_zip(int argc, char **argv) {
+    if (argc < 3) return -1;
+    if (!igual_ci(argv[1], "-d") && !igual_ci(argv[1], "--decipher")) return -1;
+    const char *arquivo = argv[2];
+    unsigned char cab[2]; size_t lidos = 0;
+    FILE *f = fopen(arquivo, "rb");
+    if (f) { lidos = fread(cab, 1, 2, f); fclose(f); }
+    if (!(lidos == 2 && cab[0] == 'P' && cab[1] == 'K')) return -1;
+    if (argc == 3) return extrai_zip(arquivo, 2, NULL, 3);
+    if (argc == 4 && termina_com_key(argv[3])) {
+        char chave_cifra[256];
+        if (ler_chave_documento(argv[3], chave_cifra, sizeof chave_cifra) != 0) {
+            fprintf(stderr, "%s: documento de chave invalido na posicao 3: %s nao contem uma linha 'key:' valida\n",
+                    programa, argv[3]);
+            return 1;
+        }
+        return extrai_zip(arquivo, 2, chave_cifra, 3);
+    }
+    return -1;
+}
+
 static int modo_zip(int argc, char **argv) {
+    { int r = modo_cipher_zip(argc, argv); if (r != -1) return r; }
+    { int r = modo_decipher_zip(argc, argv); if (r != -1) return r; }
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--") == 0) return -1;
         int cripto = igual_ci(argv[i], "-c") || igual_ci(argv[i], "--cripto");
@@ -1967,7 +2125,8 @@ static int modo_zip(int argc, char **argv) {
         int sypher = igual_ci(argv[i], "-s") || igual_ci(argv[i], "--sypher") || igual_ci(argv[i], "--sypher-seed");
         int seed = igual_ci(argv[i], "--sypher-seed") || igual_ci(argv[i], "--desypher-seed");
         int desypher = igual_ci(argv[i], "--desypher") || igual_ci(argv[i], "--desypher-seed");
-        int d_curto = igual_ci(argv[i], "-d");
+        int decipher = igual_ci(argv[i], "--decipher");
+        int d_curto = igual_ci(argv[i], "-d") || decipher;
         const char *zip_embutido = NULL;
         if (comeca_ci(argv[i], "--cripto=") || comeca_ci(argv[i], "--decript=") || comeca_ci(argv[i], "--sypher=") || comeca_ci(argv[i], "--desypher=")) {
             cripto = comeca_ci(argv[i], "--cripto=");
@@ -1975,8 +2134,8 @@ static int modo_zip(int argc, char **argv) {
             desypher = comeca_ci(argv[i], "--desypher=");
             decript = comeca_ci(argv[i], "--decript=");
             zip_embutido = argv[i] + (desypher ? 11 : decript ? 10 : 9); }
-        if (!cripto && !decript && !sypher && !desypher) continue;
-        const char *flag = cripto ? "-c/--cripto" : sypher ? "-s/--sypher" : desypher || d_curto ? "-d/--desypher" : "--decript";
+        if (!cripto && !decript && !sypher && !desypher && !decipher) continue;
+        const char *flag = cripto ? "-c/--cripto" : sypher ? "-s/--sypher" : desypher || d_curto ? "-d/--decipher" : "--decript";
         int pos_zip = zip_embutido ? i : i + 1;
         const char *zip = zip_embutido ? zip_embutido : (i + 1 < argc ? argv[i + 1] : NULL);
         if (!zip || !*zip) {
@@ -2017,19 +2176,19 @@ static int modo_zip(int argc, char **argv) {
         }
         int d_sypher = 0;
         if (d_curto) {
-            /* -d: desypher se cifrado com sypher; senao, decript de zip. */
+            /* -d: desypher se cifrado com cipher; senao, decript de zip. */
             unsigned char cab[SYPHER_MAGIC_TAM]; size_t lidos = 0;
             FILE *f = fopen(zip, "rb"); int erro_abertura = errno;
             if (f) { lidos = fread(cab, 1, sizeof cab, f); fclose(f); }
             d_sypher = tem_magic_sypher(cab, lidos);
             if (!d_sypher && !(lidos >= 2 && cab[0] == 'P' && cab[1] == 'K')) {
                 if (senha && termina_com_key(senha)) {
-                    fprintf(stderr, "%s: documento de chave na posicao %d (%s), mas o arquivo na posicao %d (%s) nao esta cifrado com sypher\n", programa, pos_senha, senha, pos_zip, zip);
+                    fprintf(stderr, "%s: documento de chave na posicao %d (%s), mas o arquivo na posicao %d (%s) nao esta cifrado com cipher\n", programa, pos_senha, senha, pos_zip, zip);
                     return 2;
                 }
                 if (!senha_sypher_valida(senha, flag, pos_senha)) return 2;
                 if (!f) fprintf(stderr, "%s: nao foi possivel abrir %s: %s\n", programa, zip, strerror(erro_abertura));
-                else fprintf(stderr, "%s: %s nao esta cifrado com sypher nem e um zip para -d/--decript\n", programa, zip);
+                else fprintf(stderr, "%s: %s nao esta cifrado com cipher nem e um zip para -d/--decript\n", programa, zip);
                 return 1;
             }
         }
