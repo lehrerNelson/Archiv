@@ -2593,7 +2593,7 @@ static int modo_tora(int argc, char **argv)
     const char *arg, *skip_txt = NULL, *saida_nome = NULL;
     char *fim = NULL;
     long long skip, passo;
-    size_t i, total = strlen(TORA_LETRAS);
+    size_t total = strlen(TORA_LETRAS);
     long largura;
     int idx = 2, cor = 0, progresso = 0, todas = 0, erro = 0;
     FILE *saida = NULL;
