@@ -154,7 +154,11 @@ Tentativas erradas de desypher são contadas num arquivo de estado local
 `~/.local/state/archiv/sypher-state`; `ARCHIV_SYPHER_STATE` muda o
 caminho): a cada 3 erros (3, 6, 9) há **pausa de 5 minutos** e, com
 **10 erros, bloqueio de 24 horas** para aquele arquivo. Acertar apaga o
-registro. Aviso honesto: é uma trava local, não proteção absoluta —
+registro. Durante a pausa de 5 minutos, tentar decifrar mostra no
+terminal uma ampulheta/relógio **verde animado** contando o tempo
+restante (`MM:SS`) até zerar; então a tentativa segue (Ctrl+C cancela
+a espera). O bloqueio de 24 horas não anima: apenas mostra o tempo
+restante e sai. Aviso honesto: é uma trava local, não proteção absoluta —
 copiar o arquivo cifrado para outro caminho ou máquina, apagar o
 arquivo de estado ou adiantar o relógio do sistema contorna a pausa e
 o bloqueio.

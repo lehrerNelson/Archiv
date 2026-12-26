@@ -245,6 +245,12 @@ static void manual(void)
         "    Envie so para voce mesmo, nunca a terceiros, e guarde o\n"
         "    .key separado do arquivo cifrado.\n"
         "\n"
+                "    Durante a pausa de 5 minutos, tentar decifrar mostra no\n"
+        "    terminal uma ampulheta/relogio verde animado contando o\n"
+        "    tempo restante (MM:SS) ate zerar; entao a tentativa segue\n"
+        "    (Ctrl+C cancela a espera). O bloqueio de 24 horas nao anima:\n"
+        "    apenas mostra o tempo restante e sai.\n"
+        "\n"
                 "OPCOES\n"
 "       -u, --union\n"
 "              Modo de uniao, descrito acima. Nao pode ser combinado\n"
@@ -1317,12 +1323,52 @@ static void estado_gravar(const char *arquivo, int tentativas, long long bloquea
     for (size_t i = 0; i < n; i++) free(outras[i]);
     free(outras); free(estado); free(chave);
 }
+
+/* Animacao verde de ampulheta/relogio durante a pausa de 5 minutos:
+   conta o tempo restante no terminal e, ao zerar, a tentativa segue. */
+static void animar_espera_bloqueio(long long bloqueado_ate) {
+    static const char *quadros[] = {
+        "\xE2\x8F\xB3", /* ampulheta */
+        "\xE2\x8C\x9B", /* ampulheta */
+        "\xF0\x9F\x95\x9B", /* relogio 12h */
+        "\xF0\x9F\x95\x90", /* relogio 1h */
+        "\xF0\x9F\x95\x91", /* relogio 2h */
+        "\xF0\x9F\x95\x92", /* relogio 3h */
+        "\xF0\x9F\x95\x93", /* relogio 4h */
+        "\xF0\x9F\x95\x94", /* relogio 5h */
+    };
+    size_t quadro = 0;
+    for (;;) {
+        long long resta = bloqueado_ate - (long long)time(NULL);
+        if (resta <= 0) break;
+        printf("\r\033[1;32m%s aguardando o fim da pausa: %02lld:%02lld restantes\033[0m   ",
+               quadros[quadro % (sizeof quadros / sizeof *quadros)],
+               resta / 60, resta % 60);
+        fflush(stdout);
+        quadro++;
+        struct timespec pausa = {0, 250000000};
+        nanosleep(&pausa, NULL);
+    }
+    printf("\r\033[1;32m\xE2\x8F\xB3 pausa encerrada: 00:00 restantes\033[0m          \n");
+    fflush(stdout);
+}
+
 static int verificar_bloqueio(const char *arquivo) {
     int tentativas; long long ate;
     estado_ler(arquivo, &tentativas, &ate);
     long long agora = (long long)time(NULL);
     if (ate > agora) {
         long long resta = ate - agora;
+        /* Pausa curta (5 min): anima a contagem e depois segue.
+           Bloqueio de 24 h: so mostra o restante e sai. */
+        if (resta <= 5 * 60 &&
+            (isatty(STDOUT_FILENO) || getenv("ARCHIV_ESPERA_ANIMADA"))) {
+            fprintf(stderr, "desypher de %s em pausa apos %d tentativa(s) errada(s); "
+                "aguardando %lld min %lld s (Ctrl+C cancela)\n",
+                arquivo, tentativas, resta / 60, resta % 60);
+            animar_espera_bloqueio(ate);
+            return 0;
+        }
         fprintf(stderr, "erro: desypher de %s bloqueado apos %d tentativa(s) errada(s); "
             "tente novamente em %lld min %lld s\n", arquivo, tentativas, resta / 60, resta % 60);
         return 1;
