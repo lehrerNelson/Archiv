@@ -2510,12 +2510,39 @@ static int tora_eh_carimbo(const char *s)
            isdigit((unsigned char)s[ponto + 2]);
 }
 
-static void tora_letra(FILE *f, char cod, int destaque, int cor)
+/* Deslocamentos dos pontos de cada letra em TORA_PONTOS. */
+static size_t *tora_deslocamentos(void)
 {
-    unsigned cp = 0x05D0u + (unsigned)(cod - 'A');
-    if (cor && destaque) { fputc(27, f); fputs("[1;43;30m", f); }
+    static size_t *desloc = NULL;
+    if (!desloc) {
+        size_t i, total = strlen(TORA_LETRAS), soma = 0;
+        desloc = malloc((total + 1) * sizeof *desloc);
+        if (!desloc) return NULL;
+        for (i = 0; i < total; i++) {
+            desloc[i] = soma;
+            soma += (size_t)(TORA_NPONTOS[i] - '0');
+        }
+        desloc[total] = soma;
+    }
+    return desloc;
+}
+
+static void tora_utf8(FILE *f, unsigned cp)
+{
     fputc((int)(0xC0u | (cp >> 6)), f);
     fputc((int)(0x80u | (cp & 0x3Fu)), f);
+}
+
+/* Letra pelo indice, com seus pontos nikud/dagesh (exibicao; o
+ * salto conta so letras). */
+static void tora_letra(FILE *f, size_t indice, int destaque, int cor)
+{
+    size_t *desloc = tora_deslocamentos(), j;
+    if (cor && destaque) { fputc(27, f); fputs("[1;43;30m", f); }
+    tora_utf8(f, 0x05D0u + (unsigned)(TORA_LETRAS[indice] - 'A'));
+    if (desloc)
+        for (j = desloc[indice]; j < desloc[indice + 1]; j++)
+            tora_utf8(f, 0x05B0u + (unsigned)(TORA_PONTOS[j] - 'A'));
     if (cor && destaque) { fputc(27, f); fputs("[0m", f); }
 }
 
@@ -2585,18 +2612,18 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
         tora_barra_abaixo(0, esperadas);
     }
     while (emitidas < esperadas) {
-        char codigos[128];
+        size_t indices[128];
         int destaques[128];
         size_t seg = por_linha, k;
         if (seg > esperadas - emitidas) seg = esperadas - emitidas;
         for (k = 0; k < seg; k++) {
             if (todas) {
                 size_t i = emitidas + k;
-                codigos[k] = TORA_LETRAS[i];
+                indices[k] = i;
                 destaques[k] = skip > 0 ? (i % (size_t)passo == 0)
                                         : ((total - 1 - i) % (size_t)passo == 0);
             } else {
-                codigos[k] = TORA_LETRAS[pos];
+                indices[k] = (size_t)pos;
                 destaques[k] = 1;
                 pos += skip;
             }
@@ -2606,7 +2633,7 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
             fputs("\342\200\255", destino); /* LRO */
             if (seg > 1) fprintf(destino, "\033[%zuC", seg - 1);
             for (k = 0; k < seg; k++) {
-                tora_letra(destino, codigos[k], destaques[k], cor);
+                tora_letra(destino, indices[k], destaques[k], cor);
                 emitidas++;
                 fflush(destino);
                 if (emitidas % lote == 0) {
@@ -2621,7 +2648,7 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
             for (k = 0; k < seg; k++) {
                 if (progresso && !barra_abaixo && emitidas % 256 == 0)
                     tora_progresso(emitidas, esperadas);
-                if (destino) tora_letra(destino, codigos[k], destaques[k], cor);
+                if (destino) tora_letra(destino, indices[k], destaques[k], cor);
                 emitidas++;
             }
         }
