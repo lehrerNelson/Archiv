@@ -15,7 +15,7 @@
  * -t, --tora    imprime so as letras puladas da Tora embutida (tora.h),
  *               lado a lado; --all imprime todas, destacando
  *               no terminal uma a cada SKIP letras; SAIDA opcional
- *               grava tambem uma copia simples (sem cores) em arquivo.
+ *               grava em arquivo (sem cores) e nao imprime o texto no terminal.
  *               Com carimbo [[CC]YY]MMDDhhmm[.ss], -t segue sendo touch.
  * -m, --man     mostra a pagina de manual (tambem --manual, -h, --help).
  *
@@ -221,7 +221,7 @@ static void uso(FILE *saida)
         "  -t, --tora SKIP [SAIDA]  imprime so as letras puladas da Tora, lado a lado,\n"
         "                   destacadas no terminal; --all imprime todas as letras\n"
         "                   (SKIP numerico, pode ser negativo); SAIDA\n"
-        "                   opcional grava copia simples, sem cores;\n"
+        "                   opcional grava em arquivo, sem imprimir o texto no terminal;\n"
         "                   progresso numa linha so; texto abaixo digitado letra a letra\n"
         "  -c, --cipher ARQUIVO [SENHA]  cria ARQUIVO.zip cifrado (ZipCrypto);\n"
         "        SENHA com exatamente 6 caracteres alfanumericos. Sem senha,\n"
@@ -455,7 +455,7 @@ static void manual(void)
         "              negativo comeca na ultima letra e volta. Com --all, as linhas tem\n"
         "              |SKIP| letras quando isso cabe no terminal, de\n"
         "              modo que as destacadas formam uma coluna. SAIDA\n"
-        "              e opcional: grava tambem uma copia simples, sem\n"
+        "              e opcional: grava em arquivo, sem imprimir o texto no terminal, sem\n"
         "              cores, nesse arquivo. Sem terminal (redirecionado),\n"
         "              a saida padrao tambem sai sem cores. O progresso (letras,\n"
         "              porcentagem e barra) aparece numa linha so no terminal, em stderr;\n"
@@ -2675,7 +2675,8 @@ static int modo_tora(int argc, char **argv)
         erro = tora_imprimir(saida, 0, todas, skip, passo, largura,
                              progresso, 0, total);
     if (progresso) { tora_progresso(total, total); fputc('\n', stderr); }
-    if (tora_imprimir(stdout, cor, todas, skip, passo, largura,
+    /* Com SAIDA em arquivo, nao imprime o texto no terminal: so o progresso. */
+    if (!saida && tora_imprimir(stdout, cor, todas, skip, passo, largura,
                       0, cor, total))
         erro = 1;
     if (fflush(stdout) != 0 || ferror(stdout)) erro = 1;
