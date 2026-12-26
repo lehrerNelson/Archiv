@@ -145,6 +145,23 @@ senha pede a senha mascarada; Enter vazio usa a seed do conteudo e entrega a
 chave no `.key`. Guarde o `.key` separado do `.zip`: quem tiver os dois decifra
 sem senha.
 
+### Combos: vários documentos num só zip cifrado (`-ic`, `-u ... cipher`, `-icuz`)
+
+```sh
+./archiv -ic arquivo1 arquivo2... [senha]
+./archiv --cipher --include arquivo1 arquivo2... [senha]
+./archiv -u arquivo1 arquivo2... cipher [senha]
+./archiv -icuz arquivo1 arquivo2... [senha]
+./archiv --include --cipher --union --zip arquivo1 arquivo2... [senha]
+```
+
+- `-ic` / `--cipher --include` (e `--include` sozinho): **inclui** cada documento como entrada própria de um único zip cifrado — para guardar vários documentos juntos sem misturar os conteúdos.
+- `-u arquivo1 arquivo2... cipher [senha]` (também `-uc`, `--union --cipher`): **une** os conteúdos num documento só (nome do primeiro, mesma regra da nova linha do `-u`) dentro do zip cifrado — para entregar um documento único já cifrado, sem alterar os originais (ao contrário do `-u` sozinho, que escreve no primeiro arquivo).
+- `-icuz` / `--include --cipher --union --zip`: as quatro flags juntas — inclui os documentos, une os conteúdos, cifra e empacota em zip; o resultado é o documento unido cifrado, como no `-u ... cipher`. O `-z`/`--zip` pode entrar em qualquer combo (`-iz`, `-uz`, `-cz` com vários arquivos...), porque a saída é sempre um zip.
+- Saída: `primeiro.zip` (ex.: `a.txt` → `a.txt.zip`); se o primeiro operando já terminar em `.zip` e houver pelo menos dois documentos depois dele, ele é o nome da saída (`./archiv -ic pacote.zip a.txt b.txt Abc123`). Nunca sobrescreve `.zip`/`.key` existente e nunca altera os originais.
+- Senha: 6 caracteres alfanuméricos, como último operando — desde que ele não seja um arquivo existente (assim, `./archiv -ic a.txt b.txt` não confunde `b.txt` com senha) — ou logo depois da palavra `cipher`. Sem senha, no terminal o programa pede a senha mascarada (Enter vazio usa a seed do conteúdo e entrega o `.key`); fora do terminal, usa seed + `.key`, como no `-c` sem senha. Decifre com `./archiv -d primeiro.zip senha` ou com o `.key`.
+- `-z` sozinho com vários arquivos e sem senha continua zip comum (sem cifra); com senha no fim, vira zip cifrado. É preciso pelo menos dois documentos nos combos; para um só, use `-c arquivo senha`.
+
 ### Cipher no proprio lugar (legado: sypher e desypher): `-s` / `--sypher` e `-d` / `--desypher`
 
 ```sh

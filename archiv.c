@@ -301,6 +301,27 @@ static void manual(void)
         "    usa a seed do conteudo e entrega a chave no .key. Guarde o\n"
         "    .key separado do .zip: quem tiver os dois decifra sem senha.\n"
         "\n"
+        "COMBOS (varios documentos num so zip cifrado):\n"
+        "    archiv -ic arquivo1 arquivo2... [senha]\n"
+        "    archiv --cipher --include arquivo1 arquivo2... [senha]\n"
+        "    archiv -u arquivo1 arquivo2... cipher [senha]\n"
+        "    archiv -icuz arquivo1 arquivo2... [senha]\n"
+        "    archiv --include --cipher --union --zip arquivo1 arquivo2... [senha]\n"
+        "    Com -i/--include (sem -u), cada documento entra como entrada\n"
+        "    propria do zip; com -u/--union, os conteudos sao unidos num\n"
+        "    documento so (nome do primeiro, regra da nova linha do -u)\n"
+        "    dentro do zip. -z/--zip pode entrar em qualquer combo\n"
+        "    (-iz, -uz, -cz, -icuz...). A saida e primeiro.zip, ou o\n"
+        "    primeiro operando se ele ja terminar em .zip (havendo pelo\n"
+        "    menos dois documentos depois dele). Os originais nunca sao\n"
+        "    alterados e a saida nunca sobrescreve um .zip/.key existente.\n"
+        "    A senha (6 alfanumericos) e o ultimo operando, se ele nao for\n"
+        "    um arquivo existente, ou o operando depois da palavra cipher;\n"
+        "    sem senha, no terminal pede a senha mascarada (Enter vazio =\n"
+        "    seed do conteudo + .key) e fora do terminal usa seed + .key.\n"
+        "    -z sozinho com varios arquivos e sem senha cria zip comum;\n"
+        "    com senha no fim, cria zip cifrado.\n"
+        "\n"
 "CRIPTOGRAFIA\n"
         "    archiv --cripto nome.zip senha arquivo...   (legado)\n"
         "        Cria nome.zip com os arquivos nomeados, criptografado com\n"
@@ -1036,7 +1057,8 @@ static void cabecalho_aleatorio(unsigned char cab[12], uint32_t crc) {
     cab[11] = (unsigned char)(crc >> 24);
 }
 static int cria_zip_criptografado(const char *zip, int pos_zip, const char *senha, int pos_senha,
-                                  char **arquivos, int *posicoes, int quantidade) {
+                                  char **arquivos, int *posicoes, int quantidade, const unsigned char *conteudo_unido, size_t tamanho_unido) {
+    int quantidade_efetiva = conteudo_unido ? 1 : quantidade;
     if (!termina_zip(zip)) {
         fprintf(stderr, "%s: falta a extensao .zip no nome da posicao %d: %s (esperado algo como nome.zip)\n", programa, pos_zip, zip);
         return 2;
@@ -1048,7 +1070,7 @@ static int cria_zip_criptografado(const char *zip, int pos_zip, const char *senh
     struct entrada_zip *entradas = calloc((size_t)quantidade, sizeof *entradas);
     if (!entradas) { fprintf(stderr, "%s: sem memoria\n", programa); return 1; }
     int resultado = 1;
-    for (int i = 0; i < quantidade; i++) {
+    for (int i = 0; i < quantidade_efetiva; i++) {
         struct stat st;
         if (strcmp(arquivos[i], zip) == 0) {
             fprintf(stderr, "%s: o arquivo da posicao %d e o proprio zip da posicao %d: %s\n", programa, posicoes[i], pos_zip, zip);
@@ -1072,7 +1094,15 @@ static int cria_zip_criptografado(const char *zip, int pos_zip, const char *senh
             goto fim;
         }
         entradas[i].nome = strdup(nome);
-        entradas[i].dados = le_arquivo(arquivos[i], &entradas[i].tamanho);
+        
+            if (conteudo_unido) {
+                entradas[i].tamanho = tamanho_unido;
+                entradas[i].dados = malloc(tamanho_unido ? tamanho_unido : 1);
+                if (entradas[i].dados && tamanho_unido)
+                    memcpy(entradas[i].dados, conteudo_unido, tamanho_unido);
+            } else {
+                entradas[i].dados = le_arquivo(arquivos[i], &entradas[i].tamanho);
+            }
         if (!entradas[i].nome || !entradas[i].dados) {
             fprintf(stderr, "%s: nao consegui ler o arquivo da posicao %d: %s\n", programa, posicoes[i], arquivos[i]);
             goto fim;
@@ -1088,7 +1118,7 @@ static int cria_zip_criptografado(const char *zip, int pos_zip, const char *senh
         }
         int ok = 1;
         uint32_t deslocamento = 0;
-        for (int i = 0; ok && i < quantidade; i++) {
+        for (int i = 0; ok && i < quantidade_efetiva; i++) {
             struct entrada_zip *e = &entradas[i];
             size_t nome_tam = strlen(e->nome);
             e->deslocamento = deslocamento;
@@ -1108,7 +1138,7 @@ static int cria_zip_criptografado(const char *zip, int pos_zip, const char *senh
             deslocamento += (uint32_t)(30 + nome_tam + (senha ? 12 : 0) + e->tamanho);
         }
         uint32_t inicio_central = deslocamento;
-        for (int i = 0; ok && i < quantidade; i++) {
+        for (int i = 0; ok && i < quantidade_efetiva; i++) {
             struct entrada_zip *e = &entradas[i];
             size_t nome_tam = strlen(e->nome);
             ok = escreve32(f, 0x02014b50u) && escreve16(f, 0x031e) && escreve16(f, 20) &&
@@ -1121,7 +1151,7 @@ static int cria_zip_criptografado(const char *zip, int pos_zip, const char *senh
             deslocamento += (uint32_t)(46 + nome_tam);
         }
         ok = ok && escreve32(f, 0x06054b50u) && escreve16(f, 0) && escreve16(f, 0) &&
-             escreve16(f, (unsigned)quantidade) && escreve16(f, (unsigned)quantidade) &&
+             escreve16(f, (unsigned)quantidade_efetiva) && escreve16(f, (unsigned)quantidade_efetiva) &&
              escreve32(f, deslocamento - inicio_central) && escreve32(f, inicio_central) && escreve16(f, 0);
         if (fclose(f) != 0) ok = 0;
         if (!ok) {
@@ -1131,14 +1161,14 @@ static int cria_zip_criptografado(const char *zip, int pos_zip, const char *senh
         }
     }
     if (senha) {
-        printf("Criado %s com %d arquivo(s), cifrado com ZipCrypto.\n", zip, quantidade);
+        printf("Criado %s com %d arquivo(s), cifrado com ZipCrypto.\n", zip, quantidade_efetiva);
         printf("Aviso: se perder a senha, o arquivo se perdera, nao ha recuperacao.\n");
     } else {
-        printf("Criado %s com %d arquivo(s), sem cifra.\n", zip, quantidade);
+        printf("Criado %s com %d arquivo(s), sem cifra.\n", zip, quantidade_efetiva);
     }
     resultado = 0;
 fim:
-    for (int i = 0; i < quantidade; i++) { free(entradas[i].nome); free(entradas[i].dados); }
+    for (int i = 0; i < quantidade_efetiva; i++) { free(entradas[i].nome); free(entradas[i].dados); }
     free(entradas);
     return resultado;
 }
@@ -1991,7 +2021,300 @@ static int deve_pedir_senha_mascarada(int forcado) {
  *   archiv -cz arquivo [senha]       cifra e zipa (tambem -c -z,
  *                                    --cipher --zip, -zc)
  * Devolve -1 quando nenhum desses modos foi pedido (segue o legado). */
+/* Combos de varios documentos num so zip cifrado:
+ *   archiv -ic arquivo1 arquivo2... [senha]
+ *   archiv --cipher --include arquivo1 arquivo2... [senha]
+ *   archiv -u arquivo1 arquivo2... cipher [senha]
+ *   archiv -icuz arquivo1 arquivo2... [senha]
+ *   archiv --include --cipher --union --zip arquivo1 arquivo2... [senha]
+ * Com -i/--include (sem -u) cada documento entra como entrada propria;
+ * com -u/--union os conteudos sao unidos (regra da nova linha do -u)
+ * num documento so, com o nome do primeiro, dentro do zip. Os originais
+ * nunca sao alterados. A saida e "primeiro.zip" (ou o primeiro operando,
+ * se ele ja terminar em .zip e houver pelo menos dois documentos).
+ * Senha: ultimo operando de 6 alfanumericos que nao seja um arquivo
+ * existente, ou o operando depois da palavra cipher; sem senha, no
+ * terminal pede a senha mascarada (Enter vazio = seed + .key) e fora
+ * do terminal usa a seed do conteudo e entrega a .key. Devolve -1
+ * quando a combinacao nao e deste modo (os modos antigos seguem). */
+
+static int senha_formato(const char *s)
+{
+    int i;
+    if (strlen(s) != 6)
+        return 0;
+    for (i = 0; i < 6; i++)
+        if (!isalnum((unsigned char) s[i]))
+            return 0;
+    return 1;
+}
+
+static int anexar_bytes(unsigned char **buf, size_t *tam, size_t *cap,
+                        const void *dados, size_t n)
+{
+    if (*tam + n + 1 > *cap) {
+        size_t novo = *cap ? *cap : 4096;
+        unsigned char *p;
+        while (novo < *tam + n + 1)
+            novo *= 2;
+        p = realloc(*buf, novo);
+        if (!p)
+            return -1;
+        *buf = p; *cap = novo;
+    }
+    if (n)
+        memcpy(*buf + *tam, dados, n);
+    *tam += n;
+    (*buf)[*tam] = '\0';
+    return 0;
+}
+
+static int modo_combinado_cipher(int argc, char **argv)
+{
+    int include = 0, include_longo = 0, cipher = 0, zip = 0, uniao = 0;
+    int pede_senha = 0, so_opcoes = 1, n = 0, i, resultado = 1;
+    char **operandos = malloc(sizeof *operandos * (size_t) (argc > 1 ? argc : 1));
+    char **arquivos;
+    const char *senha = NULL;
+    char *saida = NULL, *chave = NULL;
+    unsigned char *conteudo = NULL;
+    size_t tam = 0, cap = 0;
+    int cifrar, usa_seed = 0, efetivos = 0;
+    char senha_digitada[64], chave_cifra[40];
+    const char *senha_ou_chave = NULL;
+    uint64_t seed = 0;
+    struct stat st_primeiro;
+
+    if (!operandos)
+        return 1;
+    for (i = 1; i < argc; i++) {
+        const char *a = argv[i];
+        if (so_opcoes && strcmp(a, "--") == 0) { so_opcoes = 0; continue; }
+        if (so_opcoes && a[0] == '-' && a[1] == '-' && a[2]) {
+            if (igual_ci(a, "--include")) { include = 1; include_longo = 1; }
+            else if (igual_ci(a, "--insert")) include = 1;
+            else if (igual_ci(a, "--cipher") || igual_ci(a, "--cripto")) cipher = 1;
+            else if (igual_ci(a, "--union")) uniao = 1;
+            else if (igual_ci(a, "--zip")) zip = 1;
+            else if (igual_ci(a, "--prompt-senha") ||
+                     igual_ci(a, "--senha-mascarada")) pede_senha = 1;
+            else { free(operandos); return -1; }
+            continue;
+        }
+        if (so_opcoes && a[0] == '-' && a[1]) {
+            int j, ok = 1;
+            for (j = 1; a[j]; j++) {
+                char c = (char) tolower((unsigned char) a[j]);
+                if (c == 'i') include = 1;
+                else if (c == 'c') cipher = 1;
+                else if (c == 'u') uniao = 1;
+                else if (c == 'z') zip = 1;
+                else ok = 0;
+            }
+            if (!ok) { free(operandos); return -1; }
+            continue;
+        }
+        operandos[n++] = argv[i];
+    }
+    /* palavra cipher depois dos documentos: archiv -u a b cipher [senha] */
+    {
+        int k;
+        for (k = 1; k < n; k++) {
+            if (!igual_ci(operandos[k], "cipher"))
+                continue;
+            if (!uniao && !include && !zip)
+                break;
+            cipher = 1;
+            if (n - k - 1 > 1) {
+                fprintf(stderr, "%s: depois de cipher so pode vir a senha "
+                        "(6 caracteres alfanumericos)\n", programa);
+                free(operandos);
+                return 2;
+            }
+            if (n - k - 1 == 1)
+                senha = operandos[k + 1];
+            n = k;
+            break;
+        }
+    }
+    if (!include && !uniao && !(cipher && zip) && !zip) {
+        free(operandos); return -1;
+    }
+    if (include && !include_longo && !cipher && !zip && !uniao) {
+        free(operandos); return -1; /* -i sozinho continua sendo o poema */
+    }
+    if (uniao && !cipher && !zip && !include) {
+        free(operandos); return -1; /* -u sozinho continua sendo a uniao */
+    }
+    if (cipher && !zip && !include && !uniao) {
+        free(operandos); return -1; /* -c sozinho continua o modo antigo */
+    }
+    if (zip && !cipher && !include && !uniao && n < 2) {
+        free(operandos); return -1; /* -z de um arquivo: modo antigo */
+    }
+    if (cipher && zip && !include && !uniao &&
+        (n < 3 || (n >= 1 && termina_zip(operandos[0])))) {
+        free(operandos); return -1; /* -cz arquivo senha / -cz saida.zip ... */
+    }
+    if (!senha && n >= 3 && senha_formato(operandos[n - 1]) &&
+        access(operandos[n - 1], F_OK) != 0) {
+        senha = operandos[n - 1];
+        n--;
+    }
+    arquivos = operandos;
+    if (n >= 3 && termina_zip(operandos[0])) {
+        saida = strdup(operandos[0]);
+        arquivos = operandos + 1;
+        n--;
+    } else if (n >= 1) {
+        saida = malloc(strlen(operandos[0]) + 5);
+        if (saida)
+            sprintf(saida, "%s.zip", operandos[0]);
+    }
+    if (!saida) { free(operandos); return 1; }
+    if (n < 2) {
+        fprintf(stderr, "%s: faltam documentos: use archiv -ic arquivo1 "
+                "arquivo2... [senha], archiv -u arquivo1 arquivo2... cipher "
+                "[senha] ou archiv -icuz arquivo1 arquivo2... [senha] "
+                "(pelo menos dois documentos; para um so, -c arquivo senha)\n",
+                programa);
+        free(saida); free(operandos);
+        return 2;
+    }
+    if (senha && !senha_sypher_valida(senha, "--cipher", argc)) {
+        free(saida); free(operandos);
+        return 2;
+    }
+    if (access(saida, F_OK) == 0) {
+        fprintf(stderr, "%s: %s ja existe; nao sobrescrevo\n", programa, saida);
+        free(saida); free(operandos);
+        return 1;
+    }
+    for (i = 0; i < n; i++) {
+        struct stat st;
+        unsigned char *dados;
+        size_t tam_dados = 0;
+        if (stat(arquivos[i], &st) != 0 || !S_ISREG(st.st_mode)) {
+            fprintf(stderr, "%s: %s: nao e um arquivo regular existente\n",
+                    programa, arquivos[i]);
+            goto fim;
+        }
+        if (i == 0)
+            st_primeiro = st;
+        if (uniao && i > 0 && st.st_dev == st_primeiro.st_dev &&
+            st.st_ino == st_primeiro.st_ino)
+            continue; /* como no -u: o primeiro nao se une a si mesmo */
+        dados = le_arquivo(arquivos[i], &tam_dados);
+        if (!dados) {
+            fprintf(stderr, "%s: %s: nao consegui ler\n", programa, arquivos[i]);
+            goto fim;
+        }
+        if (uniao) {
+            if (tam_dados > 0 && tam > 0 && conteudo[tam - 1] != '\n') {
+                if (anexar_bytes(&conteudo, &tam, &cap, "\n", 1) != 0) {
+                    free(dados); goto fim;
+                }
+            }
+            if (anexar_bytes(&conteudo, &tam, &cap, dados, tam_dados) != 0) {
+                free(dados); goto fim;
+            }
+        } else {
+            /* para a seed: nome + conteudo de cada documento, na ordem */
+            if (anexar_bytes(&conteudo, &tam, &cap, arquivos[i],
+                             strlen(arquivos[i]) + 1) != 0 ||
+                anexar_bytes(&conteudo, &tam, &cap, dados, tam_dados) != 0 ||
+                anexar_bytes(&conteudo, &tam, &cap, "", 1) != 0) {
+                free(dados); goto fim;
+            }
+        }
+        free(dados);
+        efetivos++;
+    }
+    if (efetivos < 2) {
+        fprintf(stderr, "%s: faltam documentos diferentes para unir\n", programa);
+        goto fim;
+    }
+    if (!conteudo) { /* documentos vazios: buffer vazio valido */
+        conteudo = malloc(1);
+        if (!conteudo) goto fim;
+        conteudo[0] = '\0';
+    }
+    /* -z sozinho, sem senha, continua zip comum (sem cifra) de varios */
+    cifrar = cipher || include || uniao || senha != NULL || pede_senha;
+    senha_ou_chave = senha;
+    if (cifrar && !senha) {
+        if (pede_senha || deve_pedir_senha_mascarada(0)) {
+            if (ler_senha_mascarada(senha_digitada, sizeof senha_digitada, 1) != 0)
+                goto fim;
+            if (senha_digitada[0]) {
+                if (!senha_sypher_valida(senha_digitada, "--cipher", argc)) {
+                    resultado = 2;
+                    goto fim;
+                }
+                senha_ou_chave = senha_digitada;
+            } else {
+                usa_seed = 1;
+            }
+        } else {
+            usa_seed = 1;
+        }
+    }
+    if (usa_seed) {
+        seed = seed_de_conteudo(conteudo, tam);
+        snprintf(chave_cifra, sizeof chave_cifra, "seed:%016llx",
+                 (unsigned long long) seed);
+        senha_ou_chave = chave_cifra;
+        chave = nome_com_extensao_key(saida);
+        if (!chave)
+            goto fim;
+        if (access(chave, F_OK) == 0) {
+            fprintf(stderr, "%s: %s ja existe; nao sobrescrevo\n",
+                    programa, chave);
+            goto fim;
+        }
+    }
+    {
+        int *posicoes = malloc(sizeof *posicoes * (size_t) n);
+        if (!posicoes) goto fim;
+        for (i = 0; i < n; i++) posicoes[i] = i + 2;
+        resultado = cria_zip_criptografado(saida, 0,
+                                       cifrar ? senha_ou_chave : NULL, 0,
+                                       arquivos, posicoes, n,
+                                       uniao ? conteudo : NULL,
+                                       uniao ? tam : 0);
+        free(posicoes);
+    }
+    if (resultado == 0 && usa_seed) {
+        if (escrever_documento_chave(chave, saida, 1, seed, chave_cifra) != 0) {
+            unlink(saida);
+            fprintf(stderr, "%s: nao consegui escrever %s; %s removido\n",
+                    programa, chave, saida);
+            resultado = 1;
+            goto fim;
+        }
+    }
+    if (resultado == 0) {
+        if (uniao)
+            printf("%s criado: %d documentos unidos num so (%s), %s\n",
+                   saida, efetivos, arquivos[0],
+                   cifrar ? "cifrado com senha" : "sem cifra");
+        else
+            printf("%s criado: %d documentos incluidos, %s\n",
+                   saida, efetivos,
+                   cifrar ? "cifrado com senha" : "sem cifra");
+        if (usa_seed)
+            printf("chave em %s (guarde separada do zip)\n", chave);
+    }
+fim:
+    free(conteudo);
+    free(chave);
+    free(saida);
+    free(operandos);
+    return resultado;
+}
+
 static int modo_cipher_zip(int argc, char **argv) {
+    { int combinado = modo_combinado_cipher(argc, argv); if (combinado >= 0) return combinado; }
     int cipher = 0, zipar = 0, prompt = 0;
     const char *operandos[4]; int posicoes[4]; int n_op = 0;
     for (int i = 1; i < argc; i++) {
@@ -2050,12 +2373,12 @@ static int modo_cipher_zip(int argc, char **argv) {
     int pos_arquivo[1] = { posicoes[0] };
     if (!cipher) {
         int r = cria_zip_criptografado(saida, posicoes[0], NULL, posicoes[0],
-                                       arquivos, pos_arquivo, 1);
+                                       arquivos, pos_arquivo, 1, NULL, 0);
         free(saida); return r;
     }
     if (senha) {
         int r = cria_zip_criptografado(saida, posicoes[0], senha, posicoes[1],
-                                       arquivos, pos_arquivo, 1);
+                                       arquivos, pos_arquivo, 1, NULL, 0);
         free(saida); return r;
     }
     /* Sem senha: o proprio conteudo e a seed; a chave derivada cifra o
@@ -2075,7 +2398,7 @@ static int modo_cipher_zip(int argc, char **argv) {
         free(chave); free(saida); return 1;
     }
     rc = cria_zip_criptografado(saida, posicoes[0], chave_cifra, posicoes[0],
-                                arquivos, pos_arquivo, 1);
+                                arquivos, pos_arquivo, 1, NULL, 0);
     if (rc != 0) { free(chave); free(saida); return rc; }
     if (escrever_documento_chave(chave, saida, 1, seed, chave_cifra) != 0) {
         fprintf(stderr, "erro: %s foi criado, mas nao foi possivel criar o documento de chave %s\n",
@@ -2249,7 +2572,7 @@ static int modo_zip(int argc, char **argv) {
             fprintf(stderr, "%s: falta pelo menos um arquivo para criptografar depois de %s %s senha: esperado na posicao %d\n", programa, flag, zip, pos_senha + 1);
             free(arquivos); free(posicoes); return 2;
         }
-        int r = cria_zip_criptografado(zip, pos_zip, senha, pos_senha, arquivos, posicoes, quantidade);
+        int r = cria_zip_criptografado(zip, pos_zip, senha, pos_senha, arquivos, posicoes, quantidade, NULL, 0);
         free(arquivos); free(posicoes);
         return r;
     }
