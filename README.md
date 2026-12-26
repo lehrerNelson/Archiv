@@ -1,6 +1,6 @@
 # Archiv
 
-`archiv` é uma implementação do utilitário `touch` escrita em C, em um único arquivo: [`archiv.c`](archiv.c).
+`archiv` é uma implementação do utilitário `touch` escrita em C, em [`archiv.c`](archiv.c), com as letras da Torá embutidas em [`tora.h`](tora.h) (gerado por [`tools/gerar_tora.py`](tools/gerar_tora.py)).
 
 Por padrão, ele cria arquivos vazios, se ainda não existirem, e atualiza os horários de acesso e de modificação de arquivos existentes. Além do touch, ele tem um modo de união de arquivos, um poema que pode ser impresso ou inserido em arquivos e uma página de manual embutida.
 
@@ -32,6 +32,7 @@ archiv -d|--decript ARQUIVO.zip SENHA
 archiv -i|--insert ARQUIVO...
 archiv -P|--Poem [ARQUIVO...]
 archiv -iP [ARQUIVO...]
+archiv -t|--tora SKIP [SAIDA]
 archiv -m|--man
 ```
 
@@ -61,6 +62,19 @@ As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm
 ./archiv -t 202612252041 nota.txt
 ./archiv --time=202612252041 nota.txt
 ```
+
+### Torá com `-t`/`--tora`
+
+```sh
+# Destaca no terminal uma a cada 50 letras da Torá
+./archiv -t 50
+./archiv --tora 50
+# SKIP negativo conta a partir do fim; SAIDA opcional grava
+# também uma cópia simples (sem cores) em arquivo
+./archiv --tora=-50 tora.txt
+```
+
+As letras da Torá (Gênesis a Deuteronômio, texto consonantal do Westminster Leningrad Codex, sem vogais, cantilação, espaços ou pontuação: 304.850 letras) ficam embutidas no programa, em `tora.h`. A saída tem linhas de `|SKIP|` letras quando isso cabe no terminal, de modo que as letras destacadas (em cores ANSI, só no terminal) formam uma coluna; redirecionada ou gravada em `SAIDA`, a saída sai sem cores. Com um carimbo `[[CC]AA]MMDDhhmm[.ss]`, `-t` continua sendo o touch (veja acima).
 
 ### União com `-u` / `--union`
 
