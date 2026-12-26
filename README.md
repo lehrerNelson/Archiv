@@ -194,6 +194,15 @@ No modo seed, o programa **oferece renomear a saída para
 perguntar e `--sem-renomear` recusa). Aviso: esse nome **revela a data
 e pode dar pista sobre o conteúdo a um atacante**.
 
+Sem senha no terminal, o sypher/desypher pede a senha num **campo
+mascarado abaixo do rótulo**, exatamente `[      ]` (seis espaços),
+preenchendo um asterisco por caractere digitado até `[******]`, com
+limite de 6 caracteres, eco desligado e Backspace apagando (POSIX e
+Windows). Abaixo do campo aparece um escudo/nabla em gradiente
+vermelho-amarelo em cores ANSI. Ex.: `./archiv -s segredo.txt
+--prompt-senha` ou `./archiv -d segredo.txt --senha-mascarada`. No
+sypher, Enter vazio gera a chave no `.key`.
+
 ## Opções
 
 | Opção | Efeito |
