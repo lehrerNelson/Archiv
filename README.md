@@ -74,7 +74,7 @@ As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm
 ./archiv --tora=-50 tora.txt
 ```
 
-As letras da Torá (Gênesis a Deuteronômio, texto consonantal do Westminster Leningrad Codex, sem vogais, cantilação, espaços ou pontuação: 304.850 letras) ficam embutidas no programa, em `tora.h`. A saída tem linhas de `|SKIP|` letras quando isso cabe no terminal, de modo que as letras destacadas (em cores ANSI, só no terminal) formam uma coluna; redirecionada ou gravada em `SAIDA`, a saída sai sem cores. Com um carimbo `[[CC]AA]MMDDhhmm[.ss]`, `-t` continua sendo o touch (veja acima).
+As letras da Torá (Gênesis a Deuteronômio, texto consonantal do Westminster Leningrad Codex, sem vogais, cantilação, espaços ou pontuação: 304.850 letras) ficam embutidas no programa, em `tora.h`. A saída tem linhas de `|SKIP|` letras quando isso cabe no terminal, de modo que as letras destacadas (em cores ANSI, só no terminal) formam uma coluna; redirecionada ou gravada em `SAIDA`, a saída sai sem cores. Durante a impressão, o progresso aparece no terminal (em stderr, sem poluir a saída nem o arquivo): `Tora: 152425/304850 ( 50%) [###############---------------]`. Com um carimbo `[[CC]AA]MMDDhhmm[.ss]`, `-t` continua sendo o touch (veja acima).
 
 ### União com `-u` / `--union`
 
