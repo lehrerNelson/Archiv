@@ -289,3 +289,24 @@ Perdeste o senso! E eu vos direi, no entanto,
 
 MIT — Copyright (c) 2026 Nelson. Veja [LICENSE](LICENSE).
 
+
+
+## Biblioteca: libarchiv
+
+`make lib` gera `libarchiv.a` e `libarchiv.so` a partir de `libarchiv.c`,
+expondo em `libarchiv.h` a API cipher/decipher convergente por seed
+(mesmo modelo do `--sypher-seed`): a seed deriva do conteudo, nao vai na
+cifra e deve ser guardada separada, como o `.key`.
+
+```c
+#include "libarchiv.h"
+uint8_t seed[ARCHIV_SEED_SIZE], cipher[256], plain[256];
+size_t clen, plen;
+archiv_cipher("Abc123", msg, len, cipher, sizeof cipher, &clen, seed);
+archiv_decipher("Abc123", seed, cipher, clen, plain, sizeof plain, &plen);
+```
+
+`make example` compila `examples/libarchiv_example.c` (ligacao estatica);
+`make test-lib` compila e roda `tests/test_libarchiv.c` contra a `.so`.
+Para usar: `cc -I. prog.c -L. -larchiv`. `make install` instala tambem
+`libarchiv.a`, `libarchiv.so` e `libarchiv.h`.
