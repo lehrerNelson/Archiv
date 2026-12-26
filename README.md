@@ -70,7 +70,7 @@ As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm
 ./archiv -t 50
 ./archiv --tora 50
 # SKIP negativo começa na última letra e volta; SAIDA opcional grava
-# também uma cópia simples (sem cores) em arquivo
+# grava em arquivo (sem cores) e não imprime o texto no terminal
 ./archiv --tora=-50 tora.txt
 # --all imprime todas as letras, destacando uma a cada SKIP
 ./archiv --tora 50 --all
