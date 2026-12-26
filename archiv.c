@@ -12,7 +12,8 @@
  * -P, --Poem    imprime "Via Lactea" (tambem --poem).
  * -iP           imprime o poema e, havendo arquivos, insere-o neles;
  *               sem arquivos, apenas imprime o poema.
- * -t, --tora    imprime as letras da Tora embutidas (tora.h), destacando
+ * -t, --tora    imprime so as letras puladas da Tora embutida (tora.h),
+ *               lado a lado; --all imprime todas, destacando
  *               no terminal uma a cada SKIP letras; SAIDA opcional
  *               grava tambem uma copia simples (sem cores) em arquivo.
  *               Com carimbo [[CC]YY]MMDDhhmm[.ss], -t segue sendo touch.
@@ -217,8 +218,8 @@ static void uso(FILE *saida)
         "  -i, --insert     insere o poema no inicio de cada ARQUIVO\n"
         "  -P, --Poem       imprime \"Via Lactea\", de Olavo Bilac\n"
         "                   (tambem --poem); -iP imprime e insere\n"
-        "  -t, --tora SKIP [SAIDA]  imprime as letras da Tora embutidas,\n"
-        "                   destacando no terminal uma a cada SKIP letras\n"
+        "  -t, --tora SKIP [SAIDA]  imprime so as letras puladas da Tora, lado a lado,\n"
+        "                   destacadas no terminal; --all imprime todas as letras\n"
         "                   (SKIP numerico, pode ser negativo); SAIDA\n"
         "                   opcional grava copia simples, sem cores;\n"
         "                   progresso no terminal (stderr)\n"
@@ -443,13 +444,15 @@ static void manual(void)
 "              arquivos, insere-o no inicio de cada um. Sem arquivos,\n"
 "              apenas imprime o poema. Equivale a --insert --Poem.\n"
 "\n"
-"       -t SKIP [SAIDA], --tora SKIP [SAIDA], --tora=SKIP [SAIDA]\n"
-        "              Imprime as letras da Tora embutidas no programa\n"
+"       -t SKIP [--all] [SAIDA], --tora SKIP [--all] [SAIDA]\n"
+        "              Imprime so as letras puladas da Tora embutida, lado a lado\n"
+        "              (72 por linha, na ordem do salto)\n"
         "              (Genesis a Deuteronomio, texto consonantal, sem\n"
         "              vogais nem espacos), destacando no terminal, em\n"
-        "              cores ANSI, uma a cada SKIP letras (a primeira\n"
+        "              cores ANSI; com --all, imprime todas as letras,\n"
+        "              destacando uma a cada SKIP \(a primeira\n"
         "              incluida). SKIP e numerico, diferente de zero;\n"
-        "              negativo conta a partir do fim. As linhas tem\n"
+        "              negativo comeca na ultima letra e volta. Com --all, as linhas tem\n"
         "              |SKIP| letras quando isso cabe no terminal, de\n"
         "              modo que as destacadas formam uma coluna. SAIDA\n"
         "              e opcional: grava tambem uma copia simples, sem\n"
@@ -2479,7 +2482,7 @@ static int modo_decipher_zip(int argc, char **argv) {
 
 /* ---------------- Tora (-t, --tora) ---------------- */
 /* Imprime as letras da Tora embutidas (TORA_LETRAS, de tora.h),
- * destacando no terminal uma a cada SKIP letras. SAIDA opcional
+ * destacadas no terminal; --all imprime todas as letras. SAIDA opcional
  * grava tambem uma copia simples, sem cores. Retorna -1 se nao for
  * este modo. Com carimbo [[CC]AA]MMDDhhmm[.ss], -t continua sendo
  * o touch; por isso -t so entra aqui com SKIP numerico que nao
@@ -2534,7 +2537,7 @@ static int modo_tora(int argc, char **argv)
     long long skip, passo;
     size_t i, total = strlen(TORA_LETRAS);
     long largura;
-    int idx = 2, cor = 0, progresso = 0, erro = 0;
+    int idx = 2, cor = 0, progresso = 0, todas = 0, erro = 0;
     FILE *saida = NULL;
     if (argc < 2) return -1;
     arg = argv[1];
@@ -2561,6 +2564,13 @@ static int modo_tora(int argc, char **argv)
         skip_txt = arg + 2;
     } else {
         return -1;
+    }
+    while (idx < argc && (igual_ci(argv[idx], "--all") ||
+           igual_ci(argv[idx], "--todas") || igual_ci(argv[idx], "--full") ||
+           igual_ci(argv[idx], "--only") || igual_ci(argv[idx], "--somente"))) {
+        todas = !igual_ci(argv[idx], "--only") &&
+                !igual_ci(argv[idx], "--somente");
+        idx++;
     }
     if (idx < argc) saida_nome = argv[idx++];
     if (idx < argc) {
@@ -2598,7 +2608,30 @@ static int modo_tora(int argc, char **argv)
     cor = isatty(STDOUT_FILENO);
     progresso = isatty(STDERR_FILENO);
 #endif
-    largura = (passo >= 2 && passo <= 120) ? (long)passo : 72;
+    largura = (todas && passo >= 2 && passo <= 120) ? (long)passo : 72;
+    if (!todas) {
+        /* Padrao: so as letras puladas, lado a lado (72 por linha),
+         * na ordem do salto; SKIP negativo comeca na ultima letra. */
+        long long pos;
+        size_t emitidas = 0;
+        for (pos = skip > 0 ? 0 : (long long)total - 1;
+             pos >= 0 && pos < (long long)total; pos += skip) {
+            if (progresso && emitidas % 256 == 0)
+                tora_progresso(skip > 0 ? (size_t)pos
+                                        : total - 1 - (size_t)pos, total);
+            tora_letra(stdout, TORA_LETRAS[pos], 1, cor);
+            if (saida) tora_letra(saida, TORA_LETRAS[pos], 0, 0);
+            emitidas++;
+            if (emitidas % 72 == 0) {
+                fputc('\n', stdout);
+                if (saida) fputc('\n', saida);
+            }
+        }
+        if (emitidas % 72 != 0) {
+            fputc('\n', stdout);
+            if (saida) fputc('\n', saida);
+        }
+    } else
     for (i = 0; i < total; i++) {
         int destaque = skip > 0 ? (i % (size_t)passo == 0)
                                 : ((total - 1 - i) % (size_t)passo == 0);
