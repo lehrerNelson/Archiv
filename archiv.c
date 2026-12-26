@@ -20,6 +20,10 @@
  *      archiv --man
  */
 #define _POSIX_C_SOURCE 200809L
+#if defined(_WIN32)
+#define _CRT_SECURE_NO_WARNINGS
+#define _CRT_NONSTDC_NO_WARNINGS
+#endif
 
 #include <ctype.h>
 #include <stdint.h>
@@ -31,7 +35,118 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#if defined(_WIN32)
+/* Compatibilidade Windows/MSVC (clang --target=x86_64-pc-windows-msvc). */
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <Windows.h>
+#include <shellapi.h>
+#include <conio.h>
+#include <io.h>
+#include <direct.h>
+#include <process.h>
+#include <stdarg.h>
+typedef int mode_t;
+typedef ptrdiff_t ssize_t;
+#ifndef STDIN_FILENO
+#define STDIN_FILENO 0
+#define STDOUT_FILENO 1
+#endif
+#ifndef F_OK
+#define F_OK 0
+#endif
+#ifndef AT_FDCWD
+#define AT_FDCWD (-100)
+#define AT_SYMLINK_NOFOLLOW 0x100
+#endif
+#ifndef UTIME_OMIT
+#define UTIME_OMIT ((1L << 30) - 2L)
+#define UTIME_NOW ((1L << 30) - 1L)
+#endif
+#ifndef S_ISREG
+#define S_ISREG(m) (((m) & _S_IFMT) == _S_IFREG)
+#endif
+#ifndef S_ISDIR
+#define S_ISDIR(m) (((m) & _S_IFMT) == _S_IFDIR)
+#endif
+#define access _access
+#define unlink _unlink
+#define getpid _getpid
+#define isatty _isatty
+#define fileno _fileno
+#define close _close
+#define read _read
+#define write _write
+#define chmod _chmod
+#define strdup _strdup
+#define mkdir(p, ...) _mkdir(p)
+static inline int archiv_open_win(const char *caminho, int flags, ...) {
+    va_list ap; va_start(ap, flags);
+    int modo = (flags & _O_CREAT) ? va_arg(ap, int) : 0;
+    va_end(ap);
+    return _open(caminho, flags | _O_BINARY, modo);
+}
+#define open archiv_open_win
+static inline ssize_t pread(int fd, void *buf, size_t n, long long desloc) {
+    if (_lseeki64(fd, desloc, SEEK_SET) < 0) return -1;
+    return _read(fd, buf, (unsigned)n);
+}
+static inline int fchmod(int fd, mode_t modo) { (void)fd; (void)modo; return 0; }
+static inline int fsync(int fd) { return _commit(fd); }
+static inline struct tm *localtime_r(const time_t *t, struct tm *tmv) {
+    return localtime_s(tmv, t) == 0 ? tmv : NULL;
+}
+static inline int nanosleep(const struct timespec *ts, struct timespec *resto) {
+    (void)resto;
+    Sleep((DWORD)(ts->tv_sec * 1000 + ts->tv_nsec / 1000000));
+    return 0;
+}
+static inline ssize_t getline(char **linha, size_t *cap, FILE *f) {
+    if (!*linha || *cap == 0) { *cap = 128; *linha = malloc(*cap); if (!*linha) return -1; }
+    size_t n = 0; int c;
+    while ((c = fgetc(f)) != EOF) {
+        if (n + 2 > *cap) { *cap *= 2; char *novo = realloc(*linha, *cap); if (!novo) return -1; *linha = novo; }
+        (*linha)[n++] = (char)c;
+        if (c == '\n') break;
+    }
+    if (n == 0) return -1;
+    (*linha)[n] = '\0';
+    return (ssize_t)n;
+}
+static inline int mkstemp(char *modelo) {
+    if (_mktemp_s(modelo, strlen(modelo) + 1) != 0) return -1;
+    return _open(modelo, _O_CREAT | _O_EXCL | _O_RDWR | _O_BINARY, 0600);
+}
+static inline char *realpath(const char *caminho, char *resolvido) {
+    return _fullpath(resolvido, caminho, resolvido ? MAX_PATH : 0);
+}
+static inline int utimensat(int fd, const char *caminho,
+                            const struct timespec tempos[2], int flags) {
+    (void)fd; (void)flags;
+    HANDLE h = CreateFileA(caminho, FILE_WRITE_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+        OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    FILETIME ft[2]; const FILETIME *ptr[2] = {NULL, NULL};
+    for (int i = 0; i < 2; i++) {
+        if (!tempos || tempos[i].tv_nsec == UTIME_NOW) {
+            GetSystemTimeAsFileTime(&ft[i]); ptr[i] = &ft[i];
+        } else if (tempos[i].tv_nsec != UTIME_OMIT) {
+            unsigned long long v = ((unsigned long long)tempos[i].tv_sec + 11644473600ULL) * 10000000ULL
+                                 + (unsigned long long)tempos[i].tv_nsec / 100ULL;
+            ft[i].dwLowDateTime = (DWORD)v; ft[i].dwHighDateTime = (DWORD)(v >> 32);
+            ptr[i] = &ft[i];
+        }
+    }
+    BOOL ok = SetFileTime(h, NULL, ptr[0], ptr[1]);
+    CloseHandle(h);
+    return ok ? 0 : -1;
+}
+#endif
+#else
 #include <unistd.h>
+#endif
 
 static const char *programa = "archiv";
 
@@ -251,6 +366,13 @@ static void manual(void)
         "    (Ctrl+C cancela a espera). O bloqueio de 24 horas nao anima:\n"
         "    apenas mostra o tempo restante e sai.\n"
         "\n"
+                "    SENHA MASCARADA: sem senha no terminal, o sypher/desypher\n"
+        "    pede a senha num campo abaixo do rotulo, mostrando um\n"
+        "    asterisco por caractere digitado (eco desligado; Backspace\n"
+        "    apaga), com um escudo/nabla em gradiente vermelho-amarelo\n    abaixo do campo. Ex.: archiv -s arquivo --prompt-senha ou\n"
+        "    archiv -d arquivo --senha-mascarada. No sypher, Enter vazio\n"
+        "    gera a chave no .key. Funciona em POSIX e no Windows.\n"
+        "\n"
                 "OPCOES\n"
 "       -u, --union\n"
 "              Modo de uniao, descrito acima. Nao pode ser combinado\n"
@@ -417,8 +539,13 @@ static bool definir_referencia(struct opcoes *op, const char *valor)
         perror(valor);
         return false;
     }
+#if defined(_WIN32)
+    op->referencia[0].tv_sec = st.st_atime; op->referencia[0].tv_nsec = 0;
+    op->referencia[1].tv_sec = st.st_mtime; op->referencia[1].tv_nsec = 0;
+#else
     op->referencia[0] = st.st_atim;
     op->referencia[1] = st.st_mtim;
+#endif
     op->tem_referencia = true;
     op->tem_stamp = false;
     return true;
@@ -1281,8 +1408,8 @@ static void estado_ler(const char *arquivo, int *tentativas, long long *bloquead
     if (f) {
         char *linha = NULL; size_t cap = 0;
         while (getline(&linha, &cap, f) >= 0) {
-            int t; long long ate; char *hex = NULL;
-            if (sscanf(linha, "%d %lld %ms", &t, &ate, &hex) == 3 && hex) {
+            int t; long long ate; char hexbuf[8192]; char *hex = NULL;
+            if (sscanf(linha, "%d %lld %8191s", &t, &ate, hexbuf) == 3 && (hex = strdup(hexbuf))) {
                 if (strcmp(hex, chave) == 0) { *tentativas = t; *bloqueado_ate = ate; }
                 free(hex);
             }
@@ -1300,8 +1427,8 @@ static void estado_gravar(const char *arquivo, int tentativas, long long bloquea
     if (f) {
         char *linha = NULL; size_t lcap = 0;
         while (getline(&linha, &lcap, f) >= 0) {
-            int t; long long ate; char *hex = NULL;
-            bool mesma = sscanf(linha, "%d %lld %ms", &t, &ate, &hex) == 3 &&
+            int t; long long ate; char hexbuf[8192]; char *hex = NULL;
+            bool mesma = sscanf(linha, "%d %lld %8191s", &t, &ate, hexbuf) == 3 && (hex = strdup(hexbuf)) &&
                          hex && strcmp(hex, chave) == 0;
             free(hex);
             if (!mesma) {
@@ -1464,8 +1591,8 @@ static int ler_chave_documento(const char *chave, char *saida, size_t cap) {
     if (!f) return -1;
     char *linha = NULL; size_t lcap = 0; int achou = -1;
     while (getline(&linha, &lcap, f) >= 0) {
-        char *hex = NULL;
-        if (sscanf(linha, "key: %ms", &hex) == 1 && hex) {
+        char hexbuf[8192]; char *hex = NULL;
+        if (sscanf(linha, "key: %8191s", hexbuf) == 1 && (hex = strdup(hexbuf))) {
             size_t n = strlen(hex);
             if (n >= 2 && n % 2 == 0 && n / 2 < cap) {
                 achou = 0;
@@ -1530,7 +1657,7 @@ static char *decidir_renomear_seed(const char *arquivo, int renomear) {
     return destino;
 }
 #if defined(_WIN32)
-#include <windows.h>
+#include <Windows.h>
 typedef struct { ULONG ulReserved; ULONG flFlags; ULONG nPosition;
                  LPSTR lpszPathName; LPSTR lpszFileName; LPVOID lpFileType; } ArchivMapiFile;
 typedef struct { ULONG ulReserved; LPSTR lpszSubject; LPSTR lpszNoteText;
@@ -1765,6 +1892,73 @@ static int modo_sypher(const char *arquivo, const char *senha, int desypher,
     return rc;
 }
 
+/* Prompt de senha mascarada: campo abaixo do rotulo, cada caractere
+   digitado aparece como '*', com eco desligado. POSIX e Windows. */
+#if !defined(_WIN32)
+#include <termios.h>
+#endif
+static int ler_senha_mascarada(char *saida, size_t cap, int sypher) {
+    printf("Senha (6 caracteres alfanumericos%s):\n[      ]\n"
+           "\033[1;31m\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\033[0m\n"
+           " \033[38;5;208m\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\033[0m\n"
+           "  \033[1;33m\xE2\x96\xBC\xE2\x96\xBC\xE2\x96\xBC\033[0m\n"
+           "   \033[33m\xE2\x96\xBC\033[0m\033[4A\033[1C",
+           sypher ? "; Enter vazio gera uma chave no .key" : "");
+    fflush(stdout);
+    size_t n = 0;
+#if defined(_WIN32)
+    HANDLE entrada = GetStdHandle(STD_INPUT_HANDLE);
+    DWORD modo_original = 0;
+    int console = GetConsoleMode(entrada, &modo_original);
+    if (console) SetConsoleMode(entrada, modo_original &
+        ~(ENABLE_ECHO_INPUT | ENABLE_LINE_INPUT));
+#else
+    struct termios original;
+    int terminal = tcgetattr(STDIN_FILENO, &original) == 0;
+    if (terminal) {
+        struct termios sem_eco = original;
+        sem_eco.c_lflag &= ~(ECHO | ICANON);
+        sem_eco.c_cc[VMIN] = 1; sem_eco.c_cc[VTIME] = 0;
+        tcsetattr(STDIN_FILENO, TCSANOW, &sem_eco);
+    }
+#endif
+    int resultado = 0;
+    for (;;) {
+#if defined(_WIN32)
+        int c = console ? _getch() : fgetc(stdin);
+#else
+        int c = fgetc(stdin);
+#endif
+        if (c == EOF || c == 3) { resultado = -1; break; } /* EOF ou Ctrl+C */
+        if (c == '\r' || c == '\n') break;
+        if (c == 8 || c == 127) { /* Backspace */
+            if (n > 0) { n--; printf("\b \b"); fflush(stdout); }
+            continue;
+        }
+        if (c < 32 || c > 126) continue;
+        if (n < 6 && n + 1 < cap) {
+            saida[n++] = (char)c;
+            putchar('*');
+            fflush(stdout);
+        } else {
+            putchar('\a'); /* limite de 6 caracteres */
+            fflush(stdout);
+        }
+    }
+#if defined(_WIN32)
+    if (console) SetConsoleMode(entrada, modo_original);
+#else
+    if (terminal) tcsetattr(STDIN_FILENO, TCSANOW, &original);
+#endif
+    printf("\033[4B\n");
+    fflush(stdout);
+    saida[n] = '\0';
+    return resultado;
+}
+static int deve_pedir_senha_mascarada(int forcado) {
+    return forcado || getenv("ARCHIV_SENHA_MASCARADA") ||
+           (isatty(STDIN_FILENO) && isatty(STDOUT_FILENO));
+}
 static int modo_zip(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--") == 0) return -1;
@@ -1791,11 +1985,17 @@ static int modo_zip(int argc, char **argv) {
         }
         int pos_senha = zip_embutido ? i + 1 : i + 2;
         int sem_senha = 0;
-        if (pos_senha >= argc || (sypher && pos_senha < argc &&
+        int prompt_senha = pos_senha < argc &&
+            (igual_ci(argv[pos_senha], "--prompt-senha") ||
+             igual_ci(argv[pos_senha], "--senha-mascarada") ||
+             igual_ci(argv[pos_senha], "--masked-password"));
+        if (pos_senha >= argc || ((sypher || desypher || d_curto) && pos_senha < argc &&
             (igual_ci(argv[pos_senha], "--seed") || igual_ci(argv[pos_senha], "--renomear") ||
              igual_ci(argv[pos_senha], "--rename") || igual_ci(argv[pos_senha], "--sem-renomear") ||
-             igual_ci(argv[pos_senha], "--email") || igual_ci(argv[pos_senha], "--enviar-email")))) {
-            if (!sypher) {
+             igual_ci(argv[pos_senha], "--email") || igual_ci(argv[pos_senha], "--enviar-email") ||
+             igual_ci(argv[pos_senha], "--prompt-senha") || igual_ci(argv[pos_senha], "--senha-mascarada") ||
+             igual_ci(argv[pos_senha], "--masked-password")))) {
+            if (!sypher && !deve_pedir_senha_mascarada(prompt_senha)) {
                 fprintf(stderr, "%s: falta a senha%s depois de %s e de %s: esperada na posicao %d%s\n", programa, desypher || d_curto ? " ou o documento de chave (.key)" : "", flag, zip, pos_senha, desypher || d_curto ? "; e preciso uma senha de exatamente 6 caracteres alfanumericos (letras e numeros) ou um arquivo.key" : "");
                 return 2;
             }
@@ -1803,6 +2003,18 @@ static int modo_zip(int argc, char **argv) {
         }
         const char *senha = sem_senha ? NULL : argv[pos_senha];
         if (sypher && senha && !*senha) { senha = NULL; sem_senha = 1; }
+        char senha_digitada[64] = "";
+        if (sem_senha && deve_pedir_senha_mascarada(prompt_senha)) {
+            if (ler_senha_mascarada(senha_digitada, sizeof senha_digitada, sypher) != 0) {
+                fprintf(stderr, "%s: entrada de senha cancelada na posicao %d\n", programa, pos_senha);
+                return 2;
+            }
+            if (*senha_digitada) { senha = senha_digitada; sem_senha = 0; }
+            else if (!sypher) {
+                fprintf(stderr, "%s: falta a senha ou o documento de chave (.key) depois de %s e de %s: esperada na posicao %d; e preciso uma senha de exatamente 6 caracteres alfanumericos (letras e numeros) ou um arquivo.key\n", programa, flag, zip, pos_senha);
+                return 2;
+            }
+        }
         int d_sypher = 0;
         if (d_curto) {
             /* -d: desypher se cifrado com sypher; senao, decript de zip. */
@@ -1832,6 +2044,7 @@ static int modo_zip(int argc, char **argv) {
                 if (comeca_ci(argv[k], "--chave=")) { chave_caminho = argv[k] + 8; modificador = 1; continue; }
                 if (igual_ci(argv[k], "--email") || igual_ci(argv[k], "--enviar-email")) { email = 1; modificador = 1; continue; }
                 if (igual_ci(argv[k], "--sem-email")) { email = -1; modificador = 1; continue; }
+                if (igual_ci(argv[k], "--prompt-senha") || igual_ci(argv[k], "--senha-mascarada") || igual_ci(argv[k], "--masked-password")) { modificador = 1; continue; }
                 if (sypher || desypher || d_sypher) {
                     fprintf(stderr, "%s: argumento a mais depois da senha: '%s' (posicao %d); uso: %s %s arquivo senha (senha de exatamente 6 caracteres alfanumericos)\n", programa, argv[k], k, programa, flag);
                     return 2;
