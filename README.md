@@ -63,6 +63,16 @@ As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm
 ./archiv --time=202612252041 nota.txt
 ```
 
+### Cipher na tela ou nos arquivos
+
+Regra geral: sem `-i` printa na tela; com `-i` insere no arquivo.
+
+```sh
+./archiv -c texto.txt        # printa cifrado (base64) + chave primaria, sem criar arquivo
+./archiv -ic texto.txt       # insere em texto.txt.zip + texto.txt.key (seed convergente)
+./archiv -c texto.txt senha  # printa na tela cifrado com a senha
+```
+
 ### Torá com `-t`/`--tora`
 
 ```sh

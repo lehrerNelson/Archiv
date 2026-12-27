@@ -296,7 +296,11 @@ static void manual(void)
 "              ignora. Sem arquivos, -i apenas imprime o poema.\n"
 "\n"
 "CIPHER E ZIP (-c/--cipher, -z/--zip, -d/--decipher)\n"
-        "    archiv -c arquivo senha     cria arquivo.zip cifrado com a\n"
+        "    archiv -c arquivo [senha]   sem -i: printa na tela o cifrado\n"
+        "                                (base64) e a chave primaria, sem\n"
+        "                                criar arquivo (terminal embarcado)\n"
+        "    archiv -ic arquivo [senha]  insere nos arquivos arquivo.zip\n"
+        "                                cifrado e, sem senha, arquivo.key\n"
         "    archiv --cipher arquivo senha   senha (6 caracteres\n"
         "                                alfanumericos, ZipCrypto)\n"
         "    archiv -c arquivo           sem senha: o proprio conteudo e\n"
@@ -1205,10 +1209,10 @@ static int cria_zip_criptografado(const char *zip, int pos_zip, const char *senh
         }
     }
     if (senha) {
-        printf("Criado %s com %d arquivo(s), cifrado com ZipCrypto.\n", zip, quantidade_efetiva);
+        if (!strstr(zip, ".tmp-archiv.zip")) printf("Criado %s com %d arquivo(s), cifrado com ZipCrypto.\n", zip, quantidade_efetiva);
         printf("Aviso: se perder a senha, o arquivo se perdera, nao ha recuperacao.\n");
     } else {
-        printf("Criado %s com %d arquivo(s), sem cifra.\n", zip, quantidade_efetiva);
+        if (!strstr(zip, ".tmp-archiv.zip")) printf("Criado %s com %d arquivo(s), sem cifra.\n", zip, quantidade_efetiva);
     }
     resultado = 0;
 fim:
@@ -2113,6 +2117,57 @@ static int anexar_bytes(unsigned char **buf, size_t *tam, size_t *cap,
     return 0;
 }
 
+
+/* Base64 para printar o cifrado na tela (terminal embarcado):
+ * sem -i, -c nao cria arquivo; mostra cifrado + chave primaria. */
+static void printa_base64(const unsigned char *d, size_t tam)
+{
+    static const char tab[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    size_t i; int col = 0;
+    for (i = 0; i < tam; i += 3) {
+        unsigned v = (unsigned) d[i] << 16;
+        int resto = (int) (tam - i);
+        if (resto > 1) v |= (unsigned) d[i + 1] << 8;
+        if (resto > 2) v |= d[i + 2];
+        putchar(tab[(v >> 18) & 63]);
+        putchar(tab[(v >> 12) & 63]);
+        putchar(resto > 1 ? tab[(v >> 6) & 63] : '=');
+        putchar(resto > 2 ? tab[v & 63] : '=');
+        col += 4;
+        if (col >= 76) { putchar('\n'); col = 0; }
+    }
+    if (col) putchar('\n');
+}
+
+static int cipher_na_tela(const char *saida, int pos, const char *arquivo,
+                          const char *chave_cifra, const char *chave_primaria)
+{
+    char *tmp = malloc(strlen(saida) + 16);
+    char *arquivos[1] = { (char *) arquivo };
+    int pos_arquivo[1] = { pos };
+    unsigned char *dados; size_t tam = 0; int rc;
+    if (!tmp) return 1;
+    sprintf(tmp, "%s.tmp-archiv.zip", saida);
+    if (access(tmp, F_OK) == 0) {
+        fprintf(stderr, "%s: %s ja existe; nao vou sobrescreve-lo\n", programa, tmp);
+        free(tmp); return 1;
+    }
+    rc = cria_zip_criptografado(tmp, pos, chave_cifra, pos, arquivos,
+                                pos_arquivo, 1, NULL, 0);
+    if (rc != 0) { free(tmp); return rc; }
+    dados = le_arquivo(tmp, &tam);
+    unlink(tmp); free(tmp);
+    if (!dados) return 1;
+    printf("chave primaria: %s\n", chave_primaria);
+    printf("cifrado (base64, %s):\n", saida);
+    printa_base64(dados, tam);
+    free(dados);
+    fprintf(stderr, "aviso: chave na tela fica no historico do terminal; "
+                    "use -ic para inserir nos arquivos .zip/.key\n");
+    return 0;
+}
+
 static int modo_combinado_cipher(int argc, char **argv)
 {
     int include = 0, include_longo = 0, cipher = 0, zip = 0, uniao = 0;
@@ -2216,7 +2271,7 @@ static int modo_combinado_cipher(int argc, char **argv)
             sprintf(saida, "%s.zip", operandos[0]);
     }
     if (!saida) { free(operandos); return 1; }
-    if (n < 2) {
+    if (n < 2 && !(include && cipher && !uniao && n == 1)) {
         fprintf(stderr, "%s: faltam documentos: use archiv -ic arquivo1 "
                 "arquivo2... [senha], archiv -u arquivo1 arquivo2... cipher "
                 "[senha] ou archiv -icuz arquivo1 arquivo2... [senha] "
@@ -2274,7 +2329,7 @@ static int modo_combinado_cipher(int argc, char **argv)
         free(dados);
         efetivos++;
     }
-    if (efetivos < 2) {
+    if (efetivos < 2 && !(include && cipher && !uniao && efetivos == 1)) {
         fprintf(stderr, "%s: faltam documentos diferentes para unir\n", programa);
         goto fim;
     }
@@ -2421,8 +2476,8 @@ static int modo_cipher_zip(int argc, char **argv) {
         free(saida); return r;
     }
     if (senha) {
-        int r = cria_zip_criptografado(saida, posicoes[0], senha, posicoes[1],
-                                       arquivos, pos_arquivo, 1, NULL, 0);
+        /* Regra geral: sem -i printa na tela; -ic insere nos arquivos. */
+        int r = cipher_na_tela(saida, posicoes[0], arquivo, senha, senha);
         free(saida); return r;
     }
     /* Sem senha: o proprio conteudo e a seed; a chave derivada cifra o
@@ -2435,28 +2490,10 @@ static int modo_cipher_zip(int argc, char **argv) {
     char chave_cifra[64];
     snprintf(chave_cifra, sizeof chave_cifra, "seed:%016llx",
              (unsigned long long)seed);
-    char *chave = nome_com_extensao_key(saida);
-    if (!chave || access(chave, F_OK) == 0) {
-        fprintf(stderr, "%s: o documento de chave %s ja existe; nao vou sobrescreve-lo nem cifrar %s\n",
-                programa, chave ? chave : "(.key)", arquivo);
-        free(chave); free(saida); return 1;
+    {
+        int r = cipher_na_tela(saida, posicoes[0], arquivo, chave_cifra, chave_cifra);
+        free(saida); return r;
     }
-    rc = cria_zip_criptografado(saida, posicoes[0], chave_cifra, posicoes[0],
-                                arquivos, pos_arquivo, 1, NULL, 0);
-    if (rc != 0) { free(chave); free(saida); return rc; }
-    if (escrever_documento_chave(chave, saida, 1, seed, chave_cifra) != 0) {
-        fprintf(stderr, "erro: %s foi criado, mas nao foi possivel criar o documento de chave %s\n",
-                saida, chave);
-        free(chave); free(saida); return 1;
-    }
-    printf("sem senha: o conteudo de %s foi a seed; chave-senha entregue em %s\n",
-           arquivo, chave);
-    printf("decifre com: %s -d %s %s\n", programa, saida, chave);
-    fprintf(stderr, "aviso: guarde %s separado de %s; quem tiver os dois decifra sem senha. "
-                    "A seed vem do conteudo: conteudo igual gera a mesma chave.\n",
-            chave, saida);
-    free(chave); free(saida);
-    return 0;
 }
 
 /* Decipher de zip: -d/--decipher arquivo.zip [senha|.key]; sem senha,
