@@ -1380,7 +1380,7 @@ static int extrai_zip(const char *zip, int pos_zip, const char *senha, int pos_s
             if (flags & 1) {
                 if (!senha || !*senha) {
                     fprintf(stderr, "%s: %s esta cifrado; falta a senha ou o documento .key na posicao %d\n", programa, zip, pos_senha);
-                    free(nome); goto fim;
+                    goto fim;
                 }
                 if (comp < 12) goto invalido;
                 decifrado = malloc(comp - 12 ? comp - 12 : 1);
@@ -2335,7 +2335,7 @@ static int modo_combinado_cipher(int argc, char **argv)
         (n < 3 || (n >= 1 && termina_zip(operandos[0])))) {
         free(operandos); return -1; /* -cz arquivo senha / -cz saida.zip ... */
     }
-    if (!senha && n >= 3 && senha_formato(operandos[n - 1]) &&
+    if (!senha && n >= 2 && senha_formato(operandos[n - 1]) &&
         access(operandos[n - 1], F_OK) != 0) {
         senha = operandos[n - 1];
         n--;
@@ -2770,7 +2770,14 @@ static int modo_decipher_zip(int argc, char **argv) {
     FILE *f = fopen(arquivo, "rb");
     if (f) { lidos = fread(cab, 1, 2, f); fclose(f); }
     if (!(lidos == 2 && cab[0] == 'P' && cab[1] == 'K')) return -1;
-    if (argc == 3) return extrai_zip(arquivo, 2, NULL, 3);
+    if (argc == 3) {
+        char senha_digitada[64] = "";
+        if (deve_pedir_senha_mascarada(0) &&
+            ler_senha_mascarada(senha_digitada, sizeof senha_digitada, 0) == 0 &&
+            senha_digitada[0])
+            return extrai_zip(arquivo, 2, senha_digitada, 3);
+        return extrai_zip(arquivo, 2, NULL, 3);
+    }
     if (argc == 4 && termina_com_key(argv[3])) {
         char chave_cifra[256];
         if (ler_chave_documento(argv[3], chave_cifra, sizeof chave_cifra) != 0) {
