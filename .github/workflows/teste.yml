@@ -45,7 +45,7 @@ jobs:
             python3 - <<'PY'
           import pathlib
           t = pathlib.Path('/tmp/tty.txt').read_text(encoding='utf-8', errors='replace')
-          assert chr(27) + '[s' in t and chr(27) + '[71C' in t and chr(27) + '[2D' in t
+          assert chr(27) + '[s' not in t and t.rindex('Tora:') < min(i for i, c in enumerate(t) if 0x5d0 <= ord(c) <= 0x5ea)
           assert chr(27) + '[1;43;30m' in t
           assert sum(1 for c in t if 1456 <= ord(c) <= 1479) > 1000
           PY
