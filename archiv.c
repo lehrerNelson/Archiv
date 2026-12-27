@@ -222,7 +222,7 @@ static void uso(FILE *saida)
         "                   destacadas no terminal; --all imprime todas as letras\n"
         "                   (SKIP numerico, pode ser negativo); SAIDA\n"
         "                   opcional grava em arquivo, sem imprimir o texto no terminal;\n"
-        "                   texto hebraico digitado da direita para a esquerda, barra abaixo simultanea\n"
+        "                   barra unica estatica 0-100 no lugar, depois todos os caracteres de uma vez\n"
         "  -c, --cipher ARQUIVO [SENHA]  cria ARQUIVO.zip cifrado (ZipCrypto);\n"
         "        SENHA com exatamente 6 caracteres alfanumericos. Sem senha,\n"
         "        o conteudo do arquivo e a seed e a chave vai no .key.\n"
@@ -457,11 +457,7 @@ static void manual(void)
         "              modo que as destacadas formam uma coluna. SAIDA\n"
         "              e opcional: grava em arquivo, sem imprimir o texto no terminal, sem\n"
         "              cores, nesse arquivo. Sem terminal (redirecionado),\n"
-        "              a saida padrao tambem sai sem cores. O progresso (letras,\n"
-        "              porcentagem e barra) fica abaixo do texto, empurrada para baixo\n"
-        "              a cada linha, enchendo na proporcao digitadas/total de\n"
-        "              letras puladas, ao mesmo tempo;\n"
-        "              o texto hebraico e digitado da direita para a esquerda.\n"
+        "              a saida padrao tambem sai sem cores. barra unica estatica de 0 a 100% no lugar, sem Enter repetido, e depois todos os caracteres de uma vez.\n"
         "\n"
         "       -m, --man, --manual, -h, --help\n"
 "              Mostra esta pagina de manual e termina. Atenção: -m e o\n"
@@ -2571,28 +2567,10 @@ static void tora_dormir_5ms(void)
 #endif
 }
 
-/* Imprime num destino (NULL = so conta/progresso). Com digitando,
- * cada letra sai com fflush e pequenas pausas, efeito de digitacao
- * de cerca de 6 segundos no total, seja qual for o SKIP. */
-/* Barra de progresso abaixo do texto digitado: salva o cursor,
- * desce uma linha, redesenha a barra e volta. A cada linha de texto
- * completa, a barra e empurrada uma linha para baixo. Enche na
- * proporcao digitadas/total de letras puladas, ao mesmo tempo. */
-static void tora_barra_abaixo(size_t emitidas, size_t esperadas)
-{
-    fprintf(stderr, "\033[s\033[B\r\033[2K");
-    tora_progresso(emitidas, esperadas);
-    fprintf(stderr, "\033[u");
-    fflush(stderr);
-}
-
-/* Imprime por linhas. No terminal (digitando), cada linha hebraica e
- * digitada da direita para a esquerda: o cursor vai ao fim da linha
- * e cada letra nova entra uma coluna a esquerda da anterior, com
- * LRO/PDF para o terminal nao reordenar. Fora do terminal (arquivo
- * ou redirecionado), sai na ordem logica, sem controles. A barra de
- * progresso fica abaixo do texto, empurrada a cada linha, enchendo
- * na proporcao digitadas/total de letras puladas, ao mesmo tempo. */
+/* Barra unica estatica: atualiza no mesmo lugar de 0 a 100% (so \r,
+ * sem Enter repetido), um unico \n ao fim; depois todos os
+ * caracteres de uma vez. No terminal cada linha sai em ordem visual
+ * RTL (com LRO/PDF); em arquivo/redirecionado, ordem logica. */
 static int tora_imprimir(FILE *destino, int cor, int todas,
                          long long skip, long long passo, long largura,
                          int progresso, int digitando, int barra_abaixo,
@@ -2601,15 +2579,16 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
     size_t esperadas = todas ? total
                              : (total + (size_t)passo - 1) / (size_t)passo;
     size_t por_linha = todas ? (size_t)largura : 72;
-    size_t lote = esperadas / 1200;
     size_t emitidas = 0;
     long long pos = skip > 0 ? 0 : (long long)total - 1;
-    if (lote < 1) lote = 1;
-    if (barra_abaixo && destino) {
-        fputc('\n', destino);
-        fprintf(destino, "\033[A");
-        fflush(destino);
-        tora_barra_abaixo(0, esperadas);
+    (void)digitando; (void)barra_abaixo;
+    if (progresso) {
+        int pct, i;
+        for (pct = 0; pct <= 100; pct++) {
+            tora_progresso(esperadas * (size_t)pct / 100, esperadas);
+            for (i = 0; i < 4; i++) tora_dormir_5ms();
+        }
+        fputc('\n', stderr);
     }
     while (emitidas < esperadas) {
         size_t indices[128];
@@ -2628,49 +2607,19 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
                 pos += skip;
             }
         }
-        if (destino && digitando) {
-            /* RTL: primeira letra na coluna mais a direita da linha. */
+        if (destino && cor) {
             fputs("\342\200\255", destino); /* LRO */
-            if (seg > 1) fprintf(destino, "\033[%zuC", seg - 1);
-            for (k = 0; k < seg; k++) {
+            for (k = seg; k-- > 0;)
                 tora_letra(destino, indices[k], destaques[k], cor);
-                emitidas++;
-                fflush(destino);
-                if (emitidas % lote == 0) {
-                    if (barra_abaixo) tora_barra_abaixo(emitidas, esperadas);
-                    else if (progresso) tora_progresso(emitidas, esperadas);
-                    tora_dormir_5ms();
-                }
-                if (k + 1 < seg) fprintf(destino, "\033[2D");
-            }
             fputs("\342\200\254", destino); /* PDF */
-        } else {
-            for (k = 0; k < seg; k++) {
-                if (progresso && !barra_abaixo && emitidas % 256 == 0)
-                    tora_progresso(emitidas, esperadas);
-                if (destino) tora_letra(destino, indices[k], destaques[k], cor);
-                emitidas++;
-            }
+        } else if (destino) {
+            for (k = 0; k < seg; k++)
+                tora_letra(destino, indices[k], destaques[k], cor);
         }
-        if (destino) {
-            fputc('\n', destino);
-            if (barra_abaixo && emitidas < esperadas) {
-                /* Barra unica: apaga a antiga; esta linha vira texto. */
-                fprintf(destino, "\r\033[2K\n\033[A");
-                fflush(destino);
-                tora_barra_abaixo(emitidas, esperadas);
-            }
-        }
+        emitidas += seg;
+        if (destino) fputc('\n', destino);
     }
-    if (barra_abaixo && destino) {
-        fflush(destino);
-        fprintf(stderr, "\r\033[2K");
-        tora_progresso(esperadas, esperadas);
-        fputc('\n', stderr);
-    } else if (progresso) {
-        tora_progresso(esperadas, esperadas);
-        fputc('\n', stderr);
-    }
+    if (destino) fflush(destino);
     return destino && ferror(destino);
 }
 
