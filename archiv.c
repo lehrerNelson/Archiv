@@ -2506,39 +2506,18 @@ static int tora_eh_carimbo(const char *s)
            isdigit((unsigned char)s[ponto + 2]);
 }
 
-/* Deslocamentos dos pontos de cada letra em TORA_PONTOS. */
-static size_t *tora_deslocamentos(void)
-{
-    static size_t *desloc = NULL;
-    if (!desloc) {
-        size_t i, total = strlen(TORA_LETRAS), soma = 0;
-        desloc = malloc((total + 1) * sizeof *desloc);
-        if (!desloc) return NULL;
-        for (i = 0; i < total; i++) {
-            desloc[i] = soma;
-            soma += (size_t)(TORA_NPONTOS[i] - '0');
-        }
-        desloc[total] = soma;
-    }
-    return desloc;
-}
-
 static void tora_utf8(FILE *f, unsigned cp)
 {
     fputc((int)(0xC0u | (cp >> 6)), f);
     fputc((int)(0x80u | (cp & 0x3Fu)), f);
 }
 
-/* Letra pelo indice, com seus pontos nikud/dagesh (exibicao; o
- * salto conta so letras). */
+/* Letra pelo indice, so a consoante, sem nikud: como no rolo
+ * original (o nikud e camada posterior, dos massoretas). */
 static void tora_letra(FILE *f, size_t indice, int destaque, int cor)
 {
-    size_t *desloc = tora_deslocamentos(), j;
     if (cor && destaque) { fputc(27, f); fputs("[1;43;30m", f); }
     tora_utf8(f, 0x05D0u + (unsigned)(TORA_LETRAS[indice] - 'A'));
-    if (desloc)
-        for (j = desloc[indice]; j < desloc[indice + 1]; j++)
-            tora_utf8(f, 0x05B0u + (unsigned)(TORA_PONTOS[j] - 'A'));
     if (cor && destaque) { fputc(27, f); fputs("[0m", f); }
 }
 
@@ -2570,7 +2549,7 @@ static void tora_dormir_5ms(void)
 /* Barra unica estatica: atualiza no mesmo lugar de 0 a 100% (so \r,
  * sem Enter repetido), um unico \n ao fim; depois todos os
  * caracteres de uma vez. No terminal cada linha sai em ordem visual
- * RTL justificado, max. 30 letras/linha (nikud largura 0, sem controles
+ * RTL justificado, max. 30 letras/linha, sem nikud, sem controles
  * no inicio da linha); em arquivo/redirecionado, ordem logica. */
 static int tora_imprimir(FILE *destino, int cor, int todas,
                          long long skip, long long passo, long largura,
@@ -2579,7 +2558,7 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
 {
     size_t esperadas = todas ? total
                              : (total + (size_t)passo - 1) / (size_t)passo;
-    size_t por_linha = 30; /* max. 30 letras/linha, como no rolo; nikud nao conta */    (void)largura;
+    size_t por_linha = 30; /* max. 30 letras/linha, como no rolo */    (void)largura;
     size_t emitidas = 0;
     long long pos = skip > 0 ? 0 : (long long)total - 1;
     (void)digitando; (void)barra_abaixo;
@@ -2610,7 +2589,7 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
         }
         if (destino && cor) {
             /* Justificado a direita, sem controles no inicio da
-             * linha: espacos contam letras, nikud tem largura 0. */
+             * linha: espacos contam letras. */
             size_t pad;
             for (pad = seg; pad < por_linha; pad++) fputc(' ', destino);
             if (!todas) { fputc(27, destino); fputs("[1;43;30m", destino); }

@@ -66,7 +66,7 @@ As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm
 ### Torá com `-t`/`--tora`
 
 ```sh
-# Só as letras puladas, lado a lado (máx. 30 letras por linha, justificado; nikud tem largura 0), destacadas no terminal
+# Só as letras puladas, lado a lado (máx. 30 letras por linha, justificado, sem nikud), destacadas no terminal
 ./archiv -t 50
 ./archiv --tora 50
 # SKIP negativo começa na última letra e volta; SAIDA opcional grava
@@ -76,7 +76,7 @@ As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm
 ./archiv --tora 50 --all
 ```
 
-As letras da Torá (Gênesis a Deuteronômio, texto do Westminster Leningrad Codex, sem cantilação, espaços ou pontuação: 304.850 letras exibidas com seus pontos de nikud e dagesh — o salto (ELS) conta somente as letras, nunca os pontos) ficam embutidas no programa, em `tora.h`. A saída tem linhas de `|SKIP|` letras quando isso cabe no terminal, de modo que as letras destacadas (em cores ANSI, só no terminal) formam uma coluna; redirecionada ou gravada em `SAIDA`, a saída sai sem cores. No terminal, uma única barra de progresso estática atualiza no mesmo lugar de 0 a 100% (sem Enter repetido; um único Enter ao fim) e depois todos os caracteres saem de uma vez, cada linha em ordem visual da direita para a esquerda (em arquivo ou redirecionado, ordem lógica, sem controles). Com arquivo de saída, o texto não é impresso no terminal, só a barra.
+As letras da Torá (Gênesis a Deuteronômio, texto do Westminster Leningrad Codex, sem cantilação, espaços ou pontuação: 304.850 letras exibidas só como consoantes, sem nikud, como no rolo original — o salto (ELS) conta somente as letras) ficam embutidas no programa, em `tora.h`. A saída tem linhas de `|SKIP|` letras quando isso cabe no terminal, de modo que as letras destacadas (em cores ANSI, só no terminal) formam uma coluna; redirecionada ou gravada em `SAIDA`, a saída sai sem cores. No terminal, uma única barra de progresso estática atualiza no mesmo lugar de 0 a 100% (sem Enter repetido; um único Enter ao fim) e depois todos os caracteres saem de uma vez, cada linha em ordem visual da direita para a esquerda (em arquivo ou redirecionado, ordem lógica, sem controles). Com arquivo de saída, o texto não é impresso no terminal, só a barra.
 
 ### União com `-u` / `--union`
 
