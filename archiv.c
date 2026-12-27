@@ -249,73 +249,78 @@ static void uso(FILE *saida)
 
 /* --manual --oneline / -mo: um comando por linha, com descricao
  * e exemplo, para ler de relance no terminal embarcado. */
-static void manual_oneline(void)
+static void manual_oneline(const char *busca)
 {
-    printf(
-"archiv nota.txt                            touch: cria/atualiza horarios\n"
-"archiv -a nota.txt                         touch: so acesso\n"
-"archiv --modification-only nota.txt        touch: so modificacao\n"
-"archiv --no-create nota.txt                touch: nao cria\n"
-"archiv -r outro.txt nota.txt               touch: copia horarios de outro\n"
-"archiv -t 202612252041 nota.txt            touch: fixa data/hora\n"
-"archiv --time=202612252041 nota.txt        touch: fixa data/hora, forma longa\n"
-"archiv -P                                  poema: printa\n"
-"archiv -p                                  poema: printa\n"
-"archiv --Poem                              poema: printa\n"
-"archiv --poem                              poema: printa\n"
-"archiv -iP nota.txt                        poema: insere no inicio, sem printar\n"
-"archiv -i nota.txt                         insere poema no inicio (legado)\n"
-"archiv -u a.txt b.txt                      uniao/append: b no fim de a\n"
-"archiv --union a.txt b.txt c.txt           uniao/append: b e c no fim de a\n"
-"archiv -t 50                               Tora: printa salto 50, 30/linha\n"
-"archiv --tora 50                           Tora: printa salto 50\n"
-"archiv --tora=-50                          Tora: salto do fim para tras\n"
-"archiv -t50                                Tora: salto colado na flag\n"
-"archiv -t 50 texto.txt                     Tora: grava, sobrescreve\n"
-"archiv -it 50 texto.txt                    Tora: insere no fim (>>)\n"
-"archiv -ti 50 texto.txt                    Tora: insere no fim (>>)\n"
-"archiv -i -t 50 texto.txt                  Tora: insere no fim (>>)\n"
-"archiv --insert --tora 50 texto.txt        Tora: insere no fim, forma longa\n"
-"archiv --tora 50 --all                     Tora: todas, destaca 1 a cada 50\n"
-"archiv --tora 50 --only                    Tora: so as puladas\n"
-"archiv -c texto.txt                        cipher: printa base64 + chave primaria\n"
-"archiv --cipher texto.txt                  cipher: printa na tela, forma longa\n"
-"archiv -c texto.txt senha                  cipher: printa na tela com senha\n"
-"archiv -ic texto.txt                       cipher: insere em .cipher + .key\n"
-"archiv -i -c texto.txt                     cipher: insere em .cipher + .key\n"
-"archiv --insert --cipher texto.txt         cipher: insere, forma longa\n"
-"archiv -z texto.txt                        zip sem cifra\n"
-"archiv --zip texto.txt                     zip sem cifra, forma longa\n"
-"archiv -cz texto.txt senha                 cifra e zipa\n"
-"archiv -zc texto.txt senha                 zipa e cifra\n"
-"archiv -c -z texto.txt senha               cifra e zipa, flags separadas\n"
-"archiv --cipher --zip texto.txt senha      cifra e zipa, forma longa\n"
-"archiv -d texto.txt.zip senha              decifra e extrai\n"
-"archiv --decipher texto.txt.zip senha      decifra, forma longa\n"
-"archiv -d texto.txt.zip texto.txt.key      decifra com a chave\n"
-"archiv -ic a.txt b.txt                     combo: cada documento entrada no zip\n"
-"archiv -ic a.txt b.txt senha               combo: entradas no zip, com senha\n"
-"archiv --include --cipher a.txt b.txt      combo: entradas no zip, forma longa\n"
-"archiv -iz a.txt b.txt                     combo: inclui e zipa\n"
-"archiv -uz a.txt b.txt                     combo: une e zipa\n"
-"archiv -u a.txt b.txt cipher               combo: une e cifra\n"
-"archiv -u a.txt b.txt cipher senha         combo: une e cifra com senha\n"
-"archiv -icuz a.txt b.txt                   combo: inclui, cifra, une, zipa\n"
-"archiv -icuz a.txt b.txt senha             combo completo com senha\n"
-"archiv --include --cipher --union --zip a.txt b.txt combo completo, forma longa\n"
-"archiv -s texto.txt senha                  legado: cifra no lugar\n"
-"archiv --sypher texto.txt senha            legado: cifra no lugar, forma longa\n"
-"archiv -d texto.txt senha                  legado: decifra no lugar\n"
-"archiv --desypher texto.txt senha          legado: decifra no lugar, forma longa\n"
-"archiv --sypher-seed texto.txt senha       legado: seed convergente + .key\n"
-"archiv -s texto.txt                        legado: chave aleatoria no .key\n"
-"archiv --cripto nome.zip senha a.txt       legado: zip cifrado nomeado\n"
-"archiv --manual                            manual completo\n"
-"archiv -m                                  manual completo\n"
-"archiv --manual --oneline                  esta lista\n"
-"archiv -mo                                 esta lista\n"
-"archiv --version                           versao\n"
-);
+    static const char *linhas[] = {
+"archiv nota.txt                            touch: cria/atualiza horarios\n",
+"archiv -a nota.txt                         touch: so acesso\n",
+"archiv --modification-only nota.txt        touch: so modificacao\n",
+"archiv --no-create nota.txt                touch: nao cria\n",
+"archiv -r outro.txt nota.txt               touch: copia horarios de outro\n",
+"archiv -t 202612252041 nota.txt            touch: fixa data/hora\n",
+"archiv --time=202612252041 nota.txt        touch: fixa data/hora, forma longa\n",
+"archiv -P                                  poema: printa\n",
+"archiv -p                                  poema: printa\n",
+"archiv --Poem                              poema: printa\n",
+"archiv --poem                              poema: printa\n",
+"archiv -iP nota.txt                        poema: insere no inicio, sem printar\n",
+"archiv -i nota.txt                         insere poema no inicio (legado)\n",
+"archiv -u a.txt b.txt                      uniao/append: b no fim de a\n",
+"archiv --union a.txt b.txt c.txt           uniao/append: b e c no fim de a\n",
+"archiv -t 50                               Tora: printa salto 50, 30/linha\n",
+"archiv --tora 50                           Tora: printa salto 50\n",
+"archiv --tora=-50                          Tora: salto do fim para tras\n",
+"archiv -t50                                Tora: salto colado na flag\n",
+"archiv -t 50 texto.txt                     Tora: grava, sobrescreve\n",
+"archiv -it 50 texto.txt                    Tora: insere no fim (>>)\n",
+"archiv -ti 50 texto.txt                    Tora: insere no fim (>>)\n",
+"archiv -i -t 50 texto.txt                  Tora: insere no fim (>>)\n",
+"archiv --insert --tora 50 texto.txt        Tora: insere no fim, forma longa\n",
+"archiv --tora 50 --all                     Tora: todas, destaca 1 a cada 50\n",
+"archiv --tora 50 --only                    Tora: so as puladas\n",
+"archiv -c texto.txt                        cipher: printa base64 + chave primaria\n",
+"archiv --cipher texto.txt                  cipher: printa na tela, forma longa\n",
+"archiv -c texto.txt senha                  cipher: printa na tela com senha\n",
+"archiv -ic texto.txt                       cipher: insere em .cipher + .key\n",
+"archiv -i -c texto.txt                     cipher: insere em .cipher + .key\n",
+"archiv --insert --cipher texto.txt         cipher: insere, forma longa\n",
+"archiv -z texto.txt                        zip sem cifra\n",
+"archiv --zip texto.txt                     zip sem cifra, forma longa\n",
+"archiv -cz texto.txt senha                 cifra e zipa\n",
+"archiv -zc texto.txt senha                 zipa e cifra\n",
+"archiv -c -z texto.txt senha               cifra e zipa, flags separadas\n",
+"archiv --cipher --zip texto.txt senha      cifra e zipa, forma longa\n",
+"archiv -d texto.txt.zip senha              decifra e extrai\n",
+"archiv --decipher texto.txt.zip senha      decifra, forma longa\n",
+"archiv -d texto.txt.zip texto.txt.key      decifra com a chave\n",
+"archiv -ic a.txt b.txt                     combo: cada documento entrada no zip\n",
+"archiv -ic a.txt b.txt senha               combo: entradas no zip, com senha\n",
+"archiv --include --cipher a.txt b.txt      combo: entradas no zip, forma longa\n",
+"archiv -iz a.txt b.txt                     combo: inclui e zipa\n",
+"archiv -uz a.txt b.txt                     combo: une e zipa\n",
+"archiv -u a.txt b.txt cipher               combo: une e cifra\n",
+"archiv -u a.txt b.txt cipher senha         combo: une e cifra com senha\n",
+"archiv -icuz a.txt b.txt                   combo: inclui, cifra, une, zipa\n",
+"archiv -icuz a.txt b.txt senha             combo completo com senha\n",
+"archiv --include --cipher --union --zip a.txt b.txt combo completo, forma longa\n",
+"archiv -s texto.txt senha                  legado: cifra no lugar\n",
+"archiv --sypher texto.txt senha            legado: cifra no lugar, forma longa\n",
+"archiv -d texto.txt senha                  legado: decifra no lugar\n",
+"archiv --desypher texto.txt senha          legado: decifra no lugar, forma longa\n",
+"archiv --sypher-seed texto.txt senha       legado: seed convergente + .key\n",
+"archiv -s texto.txt                        legado: chave aleatoria no .key\n",
+"archiv --cripto nome.zip senha a.txt       legado: zip cifrado nomeado\n",
+"archiv --manual                            manual completo\n",
+"archiv -m                                  manual completo\n",
+"archiv --manual --oneline                  esta lista\n",
+"archiv -mo                                 esta lista\n",
+"archiv --version                           versao\n",
+"archiv -d texto.txt.cipher senha           decifra .cipher (nome.decipher.ext)\n",
+"archiv -mo -c                              busca no manual: so linhas com -c\n"
+    };
+    for (size_t i = 0; i < sizeof linhas / sizeof linhas[0]; i++)
+        if (!busca || strstr(linhas[i], busca))
+            fputs(linhas[i], stdout);
 }
 
 static void manual(void)
@@ -3173,7 +3178,8 @@ int main(int argc, char **argv)
         programa = argv[0];
     for (int i = 1; i < argc; i++)
         if (igual_ci(argv[i], "-mo") || igual_ci(argv[i], "--oneline")) {
-            manual_oneline();
+            /* Busca secundaria: archiv -mo -c lista so linhas com -c. */
+            manual_oneline(i + 1 < argc ? argv[i + 1] : NULL);
             return 0;
         }
     { int r_tora = modo_tora(argc, argv); if (r_tora >= 0) return r_tora; }
