@@ -245,6 +245,44 @@ static void uso(FILE *saida)
         programa, programa, programa, programa, programa);
 }
 
+
+/* --manual --oneline / -mo: um comando por linha, com descricao
+ * e exemplo, para ler de relance no terminal embarcado. */
+static void manual_oneline(void)
+{
+    printf(
+"archiv nota.txt                          cria/atualiza horarios (touch)\n"
+"archiv -a nota.txt                       so horario de acesso\n"
+"archiv --modification-only nota.txt      so horario de modificacao\n"
+"archiv --no-create nota.txt              nao cria arquivo\n"
+"archiv -r outro.txt nota.txt             copia horarios de outro.txt\n"
+"archiv -t 202612252041 nota.txt          fixa data/hora [[CC]AA]MMDDhhmm[.ss]\n"
+"archiv -P | -p | --Poem | --poem         printa o poema Via Lactea\n"
+"archiv -iP nota.txt                      printa e insere o poema no inicio\n"
+"archiv -u primeiro.txt segundo.txt       uniao/append: segundo no fim do primeiro\n"
+"archiv -t 50                             Tora: printa letras do salto 50 (30/linha)\n"
+"archiv --tora -50                        Tora: salto do fim para tras\n"
+"archiv -t 50 texto.txt                   Tora: grava em texto.txt (sobrescreve)\n"
+"archiv -it 50 texto.txt                  Tora: insere no fim de texto.txt (>>)\n"
+"archiv --insert --tora 50 texto.txt      o mesmo, forma longa\n"
+"archiv --tora 50 --all                   Tora: todas as letras, destaca 1 a cada 50\n"
+"archiv -c texto.txt                      cipher: printa base64 + chave primaria na tela\n"
+"archiv -c texto.txt senha                cipher: printa na tela cifrado com a senha\n"
+"archiv -ic texto.txt                     cipher: insere em texto.txt.zip + texto.txt.key\n"
+"archiv -z texto.txt                      zip sem cifra\n"
+"archiv -cz texto.txt senha               cifra e zipa\n"
+"archiv -d texto.txt.zip senha            decifra e extrai\n"
+"archiv -d texto.txt.zip texto.txt.key    decifra com a chave\n"
+"archiv -ic arq1 arq2 [senha]             cada documento entrada propria no zip\n"
+"archiv -icuz arq1 arq2 [senha]           documentos unidos num so, cifrado\n"
+"archiv -s texto.txt senha                legado: cifra no proprio lugar\n"
+"archiv --sypher-seed texto.txt senha     legado: seed convergente + .key\n"
+"archiv --manual | -m                     manual completo\n"
+"archiv --manual --oneline | -mo          esta lista, um comando por linha\n"
+"archiv --version                         versao\n"
+"\nRegra geral: sem -i printa na tela; com -i insere no arquivo.\n");
+}
+
 static void manual(void)
 {
     printf(
@@ -2914,6 +2952,11 @@ int main(int argc, char **argv)
 
     if (argc > 0 && argv[0][0] != '\0')
         programa = argv[0];
+    for (int i = 1; i < argc; i++)
+        if (igual_ci(argv[i], "-mo") || igual_ci(argv[i], "--oneline")) {
+            manual_oneline();
+            return 0;
+        }
     { int r_tora = modo_tora(argc, argv); if (r_tora >= 0) return r_tora; }
     { int r_zip = modo_zip(argc, argv); if (r_zip >= 0) return r_zip; }
 
