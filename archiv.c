@@ -10,7 +10,7 @@
  * -i, --insert  insere "Via Lactea", de Olavo Bilac, no inicio de
  *               cada arquivo nomeado (o conteudo anterior vem depois).
  * -P, --Poem    imprime "Via Lactea" (tambem --poem).
- * -iP           imprime o poema e, havendo arquivos, insere-o neles;
+ * -iP           insere o poema nos arquivos, sem printar;
  *               sem arquivos, apenas imprime o poema.
  * -t, --tora    imprime so as letras puladas da Tora embutida (tora.h),
  *               lado a lado; --all imprime todas, destacando
@@ -262,7 +262,7 @@ static void manual_oneline(void)
 "archiv -p                                  poema: printa\n"
 "archiv --Poem                              poema: printa\n"
 "archiv --poem                              poema: printa\n"
-"archiv -iP nota.txt                        poema: printa e insere no inicio\n"
+"archiv -iP nota.txt                        poema: insere no inicio, sem printar\n"
 "archiv -i nota.txt                         insere poema no inicio (legado)\n"
 "archiv -u a.txt b.txt                      uniao/append: b no fim de a\n"
 "archiv --union a.txt b.txt c.txt           uniao/append: b e c no fim de a\n"
@@ -516,7 +516,7 @@ static void manual(void)
 "              (1865-1918, obra em dominio publico). Com arquivos e sem\n"
 "              -i nem -u, imprime o poema e faz o touch dos arquivos.\n"
 "\n"
-"       -iP    As duas letras juntas: imprime o poema e, havendo\n"
+"       -iP    As duas letras juntas: insere o poema, sem printar,\n"
 "              arquivos, insere-o no inicio de cada um. Sem arquivos,\n"
 "              apenas imprime o poema. Equivale a --insert --Poem.\n"
 "\n"
@@ -586,7 +586,7 @@ static void manual(void)
 "              Imprime o poema.\n"
 "\n"
 "       archiv -iP nota.txt\n"
-        "              Imprime o poema e insere-o no inicio de nota.txt\n"
+        "              Insere o poema no inicio de nota.txt, sem printar\n"
         "\n"
         "       archiv -t 50\n"
         "              Destaca no terminal uma a cada 50 letras da Tora.\n"
@@ -3119,7 +3119,9 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    if (op.poema)
+    /* Regra geral: sem -i printa na tela; com -i insere no arquivo
+     * e nao printa. -P printa; -iP so insere. */
+    if (op.poema && !op.inserir)
         imprimir_poema();
 
     if (op.uniao) {
@@ -3135,9 +3137,10 @@ int main(int argc, char **argv)
 
     if (op.inserir) {
         if (primeiro_arquivo >= argc) {
-            if (!op.poema)
-                imprimir_poema();
-            return 0;
+            fprintf(stderr, "%s: -i/--insert exige o arquivo que recebe "
+                    "a insercao (posicao %d)\n", programa, primeiro_arquivo);
+            uso(stderr);
+            return 2;
         }
         for (int i = primeiro_arquivo; i < argc; i++)
             estado |= inserir_poema(argv[i], op.nao_criar);
