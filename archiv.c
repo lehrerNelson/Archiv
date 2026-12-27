@@ -2655,8 +2655,8 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
         if (destino) {
             fputc('\n', destino);
             if (barra_abaixo && emitidas < esperadas) {
-                fputc('\n', destino);
-                fprintf(destino, "\033[A");
+                /* Barra unica: apaga a antiga; esta linha vira texto. */
+                fprintf(destino, "\r\033[2K\n\033[A");
                 fflush(destino);
                 tora_barra_abaixo(emitidas, esperadas);
             }
