@@ -2074,8 +2074,8 @@ static int modo_sypher(const char *arquivo, const char *senha, int desypher,
 #include <termios.h>
 #endif
 static int ler_senha_mascarada(char *saida, size_t cap, int sypher) {
-    printf("Cipher, digite uma senha com seis caracteres alfanumericos%s:\n[      ]\r[ ",
-           sypher ? "; se deixar em branco, uso o proprio arquivo como seed e lhe entrego a chave-senha no documento .key" : "");
+    printf("Cipher, digite uma senha com seis caracteres alfanumericos%s:\n[      ]\r[",
+           sypher ? "; se deixar em branco, uso o proprio arquivo como seed (chave primaria)" : "");
     fflush(stdout);
     size_t n = 0;
 #if defined(_WIN32)
@@ -2531,7 +2531,7 @@ static int modo_cipher_zip(int argc, char **argv) {
         }
         if (*senha_digitada) senha = senha_digitada;
     }
-    if (senha && !senha_sypher_valida(senha, flag, posicoes[1])) return 2;
+    if (senha && !senha_sypher_valida(senha, flag, n_op == 2 ? posicoes[1] : argc)) return 2;
     size_t tam_nome = strlen(arquivo);
     char *saida = malloc(tam_nome + 5);
     if (!saida) { fprintf(stderr, "erro: sem memoria\n"); return 1; }
