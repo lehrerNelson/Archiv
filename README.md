@@ -63,6 +63,15 @@ As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm
 ./archiv --time=202612252041 nota.txt
 ```
 
+### Instalar (curl)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lehrerNelson/Archiv/main/install.sh | sh
+```
+
+Baixa, compila e instala em `/usr/local/bin/archiv`, para chamar
+`archiv` de qualquer pasta.
+
 ### Cipher na tela ou nos arquivos
 
 Regra geral: sem `-i` printa na tela; com `-i` insere no arquivo.
