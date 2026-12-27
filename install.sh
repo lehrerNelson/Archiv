@@ -19,7 +19,11 @@ echo "Archiv: compilando ..."
 cc -std=c11 -O2 -Wall -Wextra -o archiv archiv.c
 if [ -w /usr/local/bin ] || command -v sudo >/dev/null 2>&1; then
     DEST=/usr/local/bin/archiv
-    if [ -w /usr/local/bin ]; then cp archiv "$DEST"; else sudo cp archiv "$DEST"; fi
+    if [ -w /usr/local/bin ] && { [ ! -e "$DEST" ] || [ -w "$DEST" ]; }; then
+        cp archiv "$DEST"
+    else
+        sudo cp archiv "$DEST"
+    fi
 else
     mkdir -p "$HOME/.local/bin"
     DEST="$HOME/.local/bin/archiv"
