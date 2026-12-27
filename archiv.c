@@ -26,6 +26,7 @@
  *      archiv --man
  */
 #define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700 /* realpath (XSI) */
 #define _DARWIN_C_SOURCE 1 /* macOS: st_atimespec/st_mtimespec */
 #if defined(_WIN32)
 #define _CRT_SECURE_NO_WARNINGS
