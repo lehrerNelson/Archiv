@@ -446,7 +446,7 @@ static void manual(void)
 "\n"
 "       -t SKIP [--all] [SAIDA], --tora SKIP [--all] [SAIDA]\n"
         "              Imprime so as letras puladas da Tora embutida, lado a lado\n"
-        "              (72 por linha, na ordem do salto)\n"
+        "              (50 letras por linha, justificado, na ordem do salto)\n"
         "              (Genesis a Deuteronomio, texto consonantal, sem\n"
         "              vogais nem espacos), destacando no terminal, em\n"
         "              cores ANSI; com --all, imprime todas as letras,\n"
@@ -2570,7 +2570,8 @@ static void tora_dormir_5ms(void)
 /* Barra unica estatica: atualiza no mesmo lugar de 0 a 100% (so \r,
  * sem Enter repetido), um unico \n ao fim; depois todos os
  * caracteres de uma vez. No terminal cada linha sai em ordem visual
- * RTL (com LRO/PDF); em arquivo/redirecionado, ordem logica. */
+ * RTL justificado, max. 50 letras/linha (nikud largura 0, sem controles
+ * no inicio da linha); em arquivo/redirecionado, ordem logica. */
 static int tora_imprimir(FILE *destino, int cor, int todas,
                          long long skip, long long passo, long largura,
                          int progresso, int digitando, int barra_abaixo,
@@ -2578,7 +2579,7 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
 {
     size_t esperadas = todas ? total
                              : (total + (size_t)passo - 1) / (size_t)passo;
-    size_t por_linha = todas ? (size_t)largura : 72;
+    size_t por_linha = 50; /* max. 50 letras/linha; nikud nao conta */    (void)largura;
     size_t emitidas = 0;
     long long pos = skip > 0 ? 0 : (long long)total - 1;
     (void)digitando; (void)barra_abaixo;
@@ -2608,13 +2609,19 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
             }
         }
         if (destino && cor) {
-            fputs("\342\200\255", destino); /* LRO */
+            /* Justificado a direita, sem controles no inicio da
+             * linha: espacos contam letras, nikud tem largura 0. */
+            size_t pad;
+            for (pad = seg; pad < por_linha; pad++) fputc(' ', destino);
+            if (!todas) { fputc(27, destino); fputs("[1;43;30m", destino); }
             for (k = seg; k-- > 0;)
-                tora_letra(destino, indices[k], destaques[k], cor);
-            fputs("\342\200\254", destino); /* PDF */
+                tora_letra(destino, indices[k], destaques[k], todas ? cor : 0);
+            if (!todas) { fputc(27, destino); fputs("[0m", destino); }
         } else if (destino) {
+            size_t pad;
             for (k = 0; k < seg; k++)
                 tora_letra(destino, indices[k], destaques[k], cor);
+            for (pad = seg; pad < por_linha; pad++) fputc(' ', destino);
         }
         emitidas += seg;
         if (destino) fputc('\n', destino);
