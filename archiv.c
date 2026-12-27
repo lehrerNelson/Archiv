@@ -446,7 +446,7 @@ static void manual(void)
 "\n"
 "       -t SKIP [--all] [SAIDA], --tora SKIP [--all] [SAIDA]\n"
         "              Imprime so as letras puladas da Tora embutida, lado a lado\n"
-        "              (50 letras por linha, justificado, na ordem do salto)\n"
+        "              (30 letras por linha, justificado, na ordem do salto)\n"
         "              (Genesis a Deuteronomio, texto consonantal, sem\n"
         "              vogais nem espacos), destacando no terminal, em\n"
         "              cores ANSI; com --all, imprime todas as letras,\n"
@@ -2570,7 +2570,7 @@ static void tora_dormir_5ms(void)
 /* Barra unica estatica: atualiza no mesmo lugar de 0 a 100% (so \r,
  * sem Enter repetido), um unico \n ao fim; depois todos os
  * caracteres de uma vez. No terminal cada linha sai em ordem visual
- * RTL justificado, max. 50 letras/linha (nikud largura 0, sem controles
+ * RTL justificado, max. 30 letras/linha (nikud largura 0, sem controles
  * no inicio da linha); em arquivo/redirecionado, ordem logica. */
 static int tora_imprimir(FILE *destino, int cor, int todas,
                          long long skip, long long passo, long largura,
@@ -2579,7 +2579,7 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
 {
     size_t esperadas = todas ? total
                              : (total + (size_t)passo - 1) / (size_t)passo;
-    size_t por_linha = 50; /* max. 50 letras/linha; nikud nao conta */    (void)largura;
+    size_t por_linha = 30; /* max. 30 letras/linha, como no rolo; nikud nao conta */    (void)largura;
     size_t emitidas = 0;
     long long pos = skip > 0 ? 0 : (long long)total - 1;
     (void)digitando; (void)barra_abaixo;
