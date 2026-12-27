@@ -66,7 +66,7 @@ As opções vêm antes dos nomes de arquivos; nomes que começam com hífen vêm
 ### Torá com `-t`/`--tora`
 
 ```sh
-# Só as letras puladas, lado a lado (72 por linha), destacadas no terminal
+# Só as letras puladas, lado a lado (máx. 50 letras por linha, justificado; nikud tem largura 0), destacadas no terminal
 ./archiv -t 50
 ./archiv --tora 50
 # SKIP negativo começa na última letra e volta; SAIDA opcional grava
