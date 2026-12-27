@@ -457,7 +457,7 @@ static void manual(void)
         "              modo que as destacadas formam uma coluna. SAIDA\n"
         "              e opcional: grava em arquivo, sem imprimir o texto no terminal, sem\n"
         "              cores, nesse arquivo. Sem terminal (redirecionado),\n"
-        "              a saida padrao tambem sai sem cores. barra unica estatica de 0 a 100% no lugar, sem Enter repetido, e depois todos os caracteres de uma vez.\n"
+        "              a saida padrao tambem sai sem cores. barra unica estatica de 0 a 100%% no lugar, sem Enter repetido, e depois todos os caracteres de uma vez.\n"
         "\n"
         "       -m, --man, --manual, -h, --help\n"
 "              Mostra esta pagina de manual e termina. Atenção: -m e o\n"
