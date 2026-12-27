@@ -314,6 +314,8 @@ static void manual_oneline(const char *busca)
 "archiv -m                                  manual completo\n",
 "archiv --manual --oneline                  esta lista\n",
 "archiv -mo                                 esta lista\n",
+"archiv -b [mensagem.txt]                   Botschaft: le seu texto local por blocos\n"
+"archiv --botschaft caminho.txt             Botschaft: indice, entrar, voltar (b), sair (q)\n"
 "archiv --version                           versao\n",
 "archiv -d texto.txt.cipher senha           decifra .cipher (nome.decipher.ext)\n",
 "archiv -mo -c                              busca no manual: so linhas com -c\n"
@@ -3167,6 +3169,84 @@ static int modo_zip(int argc, char **argv) {
     return -1;
 }
 
+
+/* ---------- Botschaft (-b, --botschaft): leitor local de texto ----------
+   Le um arquivo de texto do usuario (padrao: mensagem.txt, ou o caminho
+   dado) e navega por blocos separados por linhas em branco: indice ->
+   bloco -> texto. Nenhum texto vem embutido; o arquivo e do usuario. */
+static int modo_botschaft(int argc, char **argv) {
+    if (argc < 2) return -1;
+    if (!igual_ci(argv[1], "-b") && !igual_ci(argv[1], "--botschaft")) return -1;
+    const char *caminho = argc >= 3 ? argv[2] : "mensagem.txt";
+    FILE *f = fopen(caminho, "rb");
+    if (!f) {
+        fprintf(stderr, "archiv: nao achei %s\n"
+            "Extraia o texto do seu PDF para esse arquivo, ex.:\n"
+            "  pdftotext -layout \"Biblia - A Mensagem.pdf\" mensagem.txt\n"
+            "ou passe o caminho: archiv -b caminho.txt\n", caminho);
+        return 1;
+    }
+    fseek(f, 0, SEEK_END); long tam = ftell(f); fseek(f, 0, SEEK_SET);
+    char *texto = malloc((size_t)tam + 1);
+    if (!texto) { fclose(f); return 1; }
+    if (fread(texto, 1, (size_t)tam, f) != (size_t)tam) { fclose(f); free(texto); return 1; }
+    fclose(f); texto[tam] = 0;
+    /* blocos separados por linha em branco */
+    int cap = 1024, n = 0;
+    char **blocos = malloc(sizeof(char*) * cap);
+    char *inicio = texto;
+    for (long i = 0; i <= tam; i++) {
+        int fim = (i == tam) || (texto[i] == '\n' && i + 1 < tam && texto[i+1] == '\n');
+        if (fim) {
+            if (i > inicio - texto) {
+                if (n == cap) { cap *= 2; blocos = realloc(blocos, sizeof(char*) * cap); }
+                texto[i] = 0;
+                blocos[n++] = inicio;
+            }
+            inicio = texto + i + 2;
+            i++;
+        }
+    }
+    int atual = -1;
+    for (;;) {
+        printf("\033[2J\033[H");
+        if (atual < 0) {
+            printf("Botschaft - %s (%d blocos)\n\n", caminho, n);
+            int mostrar = n < 60 ? n : 60;
+            for (int i = 0; i < mostrar; i++) {
+                char titulo[72]; int j = 0;
+                for (const char *c = blocos[i]; *c && *c != '\n' && j < 70; c++)
+                    titulo[j++] = *c;
+                titulo[j] = 0;
+                printf("%4d. %s\n", i + 1, titulo);
+            }
+            if (n > mostrar) printf("... digite o numero do bloco (1 a %d)\n", n);
+            printf("\nNumero + Enter (q sai): ");
+        } else {
+            printf("%s\n\nEnter/b volta, n proximo, p anterior, q sai: ", blocos[atual]);
+        }
+        fflush(stdout);
+        char linha[64];
+        if (!fgets(linha, sizeof linha, stdin)) break;
+        if (linha[0] == 'q' || linha[0] == 'Q') break;
+        if (atual >= 0 && (linha[0] == 'n' || linha[0] == 'N')) {
+            if (atual + 1 < n) atual++;
+            continue;
+        }
+        if (atual >= 0 && (linha[0] == 'p' || linha[0] == 'P')) {
+            if (atual > 0) atual--;
+            continue;
+        }
+        if (linha[0] == 'b' || linha[0] == 'B' || linha[0] == 27 || linha[0] == '\n') {
+            atual = -1; continue;
+        }
+        int num = atoi(linha);
+        if (num >= 1 && num <= n) atual = num - 1;
+    }
+    free(blocos); free(texto);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     struct opcoes op = {0};
@@ -3182,6 +3262,7 @@ int main(int argc, char **argv)
             manual_oneline(i + 1 < argc ? argv[i + 1] : NULL);
             return 0;
         }
+    { int r_b = modo_botschaft(argc, argv); if (r_b >= 0) return r_b; }
     { int r_tora = modo_tora(argc, argv); if (r_tora >= 0) return r_tora; }
     { int r_zip = modo_zip(argc, argv); if (r_zip >= 0) return r_zip; }
 
