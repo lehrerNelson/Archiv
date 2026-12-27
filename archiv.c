@@ -517,6 +517,10 @@ static void manual(void)
         "       archiv --tora -50 tora.txt\n"
         "              O mesmo, contando do fim, e grava copia simples\n"
         "              (sem cores) em tora.txt.\n"
+        "       archiv -it 50 texto.txt\n"
+        "              Insere (acrescenta, como >>) as letras do salto\n"
+        "              no fim de texto.txt, sem apagar o que ja existe.\n"
+        "              O mesmo: -i -t 50 texto.txt, --insert --tora 50 texto.txt.\n"
 "              \n"
 "\n"
 "       archiv -t 202612252041 nota.txt\n"
@@ -2611,52 +2615,59 @@ static int tora_imprimir(FILE *destino, int cor, int todas,
 
 static int modo_tora(int argc, char **argv)
 {
-    const char *arg, *skip_txt = NULL, *saida_nome = NULL;
+    const char *skip_txt = NULL, *saida_nome = NULL;
     char *fim = NULL;
     long long skip, passo;
     size_t total = strlen(TORA_LETRAS);
     long largura;
-    int idx = 2, cor = 0, progresso = 0, todas = 0, erro = 0;
+    int idx, cor = 0, progresso = 0, todas = 0, erro = 0;
+    int tem_tora = 0, inserir = 0;
     FILE *saida = NULL;
     if (argc < 2) return -1;
-    arg = argv[1];
-    if (igual_ci(arg, "--tora") || igual_ci(arg, "--torah")) {
-        if (argc < 3) {
-            fprintf(stderr, "%s: --tora exige SKIP numerico\n", programa);
-            uso(stderr);
-            return 2;
+    /* -i/--insert e geral, como o >> do shell: com SAIDA, insere
+     * (acrescenta) no fim do arquivo em vez de sobrescrever.
+     * Formas: -t 50 arq | -it 50 arq | -i -t 50 arq |
+     *         --insert --tora 50 arq | --tora=50 arq */
+    for (idx = 1; idx < argc; idx++) {
+        const char *arg = argv[idx];
+        if (igual_ci(arg, "-i") || igual_ci(arg, "--insert")) {
+            inserir = 1;
+        } else if (igual_ci(arg, "-it") || igual_ci(arg, "-ti")) {
+            inserir = 1; tem_tora = 1;
+            if (idx + 1 >= argc || !tora_eh_numero(argv[idx + 1])) {
+                fprintf(stderr, "%s: -it exige SKIP numerico\n", programa);
+                uso(stderr); return 2;
+            }
+            skip_txt = argv[++idx];
+        } else if (igual_ci(arg, "--tora") || igual_ci(arg, "--torah") ||
+                   strcmp(arg, "-t") == 0) {
+            if (idx + 1 >= argc || !tora_eh_numero(argv[idx + 1]) ||
+                tora_eh_carimbo(argv[idx + 1])) {
+                if (!tem_tora && !inserir && idx == 1 && strcmp(arg, "-t") == 0)
+                    return -1; /* touch: -t STAMP */
+                fprintf(stderr, "%s: --tora exige SKIP numerico\n", programa);
+                uso(stderr); return 2;
+            }
+            tem_tora = 1; skip_txt = argv[++idx];
+        } else if (comeca_ci(arg, "--torah=")) {
+            tem_tora = 1; skip_txt = arg + 8;
+        } else if (comeca_ci(arg, "--tora=")) {
+            tem_tora = 1; skip_txt = arg + 7;
+        } else if (arg[0] == '-' && arg[1] == 't' && arg[2] &&
+                   tora_eh_numero(arg + 2) && !tora_eh_carimbo(arg + 2)) {
+            tem_tora = 1; skip_txt = arg + 2;
+        } else if (igual_ci(arg, "--all") || igual_ci(arg, "--todas") ||
+                   igual_ci(arg, "--full")) {
+            todas = 1;
+        } else if (igual_ci(arg, "--only") || igual_ci(arg, "--somente")) {
+            todas = 0;
+        } else if (!saida_nome && tem_tora) {
+            saida_nome = arg;
+        } else {
+            return -1; /* nao e modo Tora: outro modo decide */
         }
-        skip_txt = argv[2];
-        idx = 3;
-    } else if (comeca_ci(arg, "--torah=")) {
-        skip_txt = arg + 8;
-    } else if (comeca_ci(arg, "--tora=")) {
-        skip_txt = arg + 7;
-    } else if (strcmp(arg, "-t") == 0) {
-        if (argc < 3 || !tora_eh_numero(argv[2]) ||
-            tora_eh_carimbo(argv[2]))
-            return -1; /* touch: -t STAMP */
-        skip_txt = argv[2];
-        idx = 3;
-    } else if (arg[0] == '-' && arg[1] == 't' && arg[2] &&
-               tora_eh_numero(arg + 2) && !tora_eh_carimbo(arg + 2)) {
-        skip_txt = arg + 2;
-    } else {
-        return -1;
     }
-    while (idx < argc && (igual_ci(argv[idx], "--all") ||
-           igual_ci(argv[idx], "--todas") || igual_ci(argv[idx], "--full") ||
-           igual_ci(argv[idx], "--only") || igual_ci(argv[idx], "--somente"))) {
-        todas = !igual_ci(argv[idx], "--only") &&
-                !igual_ci(argv[idx], "--somente");
-        idx++;
-    }
-    if (idx < argc) saida_nome = argv[idx++];
-    if (idx < argc) {
-        fprintf(stderr, "%s: --tora aceita no maximo uma SAIDA\n", programa);
-        uso(stderr);
-        return 2;
-    }
+    if (!tem_tora) return -1;
     errno = 0;
     skip = strtoll(skip_txt, &fim, 10);
     if (errno || !fim || *fim || skip == 0) {
@@ -2666,7 +2677,16 @@ static int modo_tora(int argc, char **argv)
     }
     passo = skip < 0 ? -skip : skip;
     if (saida_nome && strcmp(saida_nome, "-") != 0) {
-        saida = fopen(saida_nome, "wb");
+        /* -i/--insert: acrescenta no fim (como >>), sem apagar o
+         * que ja existe; sem -i, sobrescreve. */
+        saida = fopen(saida_nome, inserir ? "ab+" : "wb");
+        if (saida && inserir) {
+            /* Se o arquivo nao termina em nova linha, comeca uma. */
+            if (fseek(saida, 0, SEEK_END) == 0 && ftell(saida) > 0 &&
+                fseek(saida, -1, SEEK_END) == 0 && fgetc(saida) != '\n')
+                fputc('\n', saida);
+            fseek(saida, 0, SEEK_END);
+        }
         if (!saida) {
             fprintf(stderr, "%s: %s: %s\n", programa, saida_nome,
                     strerror(errno));

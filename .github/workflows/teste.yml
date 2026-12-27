@@ -26,16 +26,23 @@ jobs:
               return t, [c for c in t if 0x5d0 <= ord(c) <= 0x5ea], [c for c in t if 0x5b0 <= ord(c) <= 0x5c7]
           t, l, p = letras('/tmp/only.txt')
           assert len(l) == 6097 and l[0] == '\u05d1', (len(l), l[:3])
-          assert len(p) > 1000, len(p)
+          assert len(p) == 0, len(p)  # sem nikud
           assert chr(27) not in t
           assert all(sum(1 for c in linha if 0x5d0 <= ord(c) <= 0x5ea or c == ' ') == 30 for linha in t.splitlines())
           t, l, p = letras('/tmp/saida.txt')
-          assert len(l) == 6097 and len(p) > 1000, (len(l), len(p))
+          assert len(l) == 6097 and len(p) == 0, (len(l), len(p))
           t, l, p = letras('/tmp/all.txt')
           assert len(l) == 304850, len(l)
           assert ''.join(l[:6]) == '\u05d1\u05e8\u05d0\u05e9\u05d9\u05ea'
-          assert len(p) > 200000, len(p)
+          assert len(p) == 0, len(p)
           PY
+          printf 'anterior' > /tmp/texto.txt
+          ./archiv -it 50 /tmp/texto.txt
+          head -1 /tmp/texto.txt | grep -qx anterior
+          test "$(wc -l < /tmp/texto.txt)" -eq 205
+          printf 'x\n' > /tmp/texto2.txt
+          ./archiv --insert --tora 50 /tmp/texto2.txt
+          head -1 /tmp/texto2.txt | grep -qx x
           ./archiv -t 202612252041 /tmp/tocado
           test -f /tmp/tocado
           if ./archiv --tora=0; then exit 1; fi
@@ -47,6 +54,6 @@ jobs:
           t = pathlib.Path('/tmp/tty.txt').read_text(encoding='utf-8', errors='replace')
           assert chr(27) + '[s' not in t and t.rindex('Tora:') < min(i for i, c in enumerate(t) if 0x5d0 <= ord(c) <= 0x5ea)
           assert chr(27) + '[1;43;30m' in t
-          assert sum(1 for c in t if 1456 <= ord(c) <= 1479) > 1000
+          assert sum(1 for c in t if 1456 <= ord(c) <= 1479) == 0
           PY
           fi
