@@ -2724,13 +2724,34 @@ static int modo_decipher_zip(int argc, char **argv) {
                 fprintf(stderr, "erro: senha/chave incorreta para %s; nada foi gravado\n", arquivo);
                 free(saida); free(dados); return 1;
             }
-            char *destino = strndup(arquivo, la - 7);
+            char *base = strndup(arquivo, la - 7);
             free(dados);
-            if (!destino) { free(saida); return 1; }
-            if (access(destino, F_OK) == 0) {
-                fprintf(stderr, "%s: %s ja existe; nao vou sobrescreve-lo\n", programa, destino);
-                free(destino); free(saida); return 1;
+            if (!base) { free(saida); return 1; }
+            /* Se o original ainda existe, grava nome.decipher.ext;
+               se esse tambem existir, nome.decipher-2.ext, -3, ... */
+            char *destino = NULL;
+            if (access(base, F_OK) != 0) {
+                destino = base; base = NULL;
+            } else {
+                const char *ponto = strrchr(base, '.');
+                const char *barra = strrchr(base, '/');
+                if (!ponto || (barra && ponto < barra) || ponto == base)
+                    ponto = base + strlen(base);
+                for (int n = 1; n < 1000 && !destino; n++) {
+                    char sufixo[32];
+                    if (n == 1) snprintf(sufixo, sizeof sufixo, ".decipher");
+                    else snprintf(sufixo, sizeof sufixo, ".decipher-%d", n);
+                    size_t need = strlen(base) + strlen(sufixo) + 1;
+                    char *cand = malloc(need);
+                    if (!cand) break;
+                    snprintf(cand, need, "%.*s%s%s",
+                             (int) (ponto - base), base, sufixo, ponto);
+                    if (access(cand, F_OK) != 0) destino = cand;
+                    else free(cand);
+                }
+                free(base);
             }
+            if (!destino) { free(saida); return 1; }
             rc = gravar_arquivo_atomico(destino, saida, tam_saida, permissoes);
             free(saida);
             if (rc == 0) printf("%s criado: decifrado (%zu bytes)\n", destino, tam_saida);
