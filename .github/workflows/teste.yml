@@ -28,7 +28,7 @@ jobs:
           assert len(l) == 6097 and l[0] == '\u05d1', (len(l), l[:3])
           assert len(p) > 1000, len(p)
           assert chr(27) not in t
-          assert all(len([c for c in linha if 0x5d0 <= ord(c) <= 0x5ea]) <= 72 for linha in t.splitlines())
+          assert all(sum(1 for c in linha if 0x5d0 <= ord(c) <= 0x5ea or c == ' ') == 50 for linha in t.splitlines())
           t, l, p = letras('/tmp/saida.txt')
           assert len(l) == 6097 and len(p) > 1000, (len(l), len(p))
           t, l, p = letras('/tmp/all.txt')
