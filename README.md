@@ -69,7 +69,9 @@ Regra geral: sem `-i` printa na tela; com `-i` insere no arquivo.
 
 ```sh
 ./archiv -c texto.txt        # printa cifrado (base64) + chave primaria, sem criar arquivo
-./archiv -ic texto.txt       # insere em texto.txt.zip + texto.txt.key (seed convergente)
+./archiv -ic texto.txt       # insere em texto.txt.cipher + texto.txt.key (seed, sem zip)
+./archiv -icz texto.txt      # com -z: zipado e cifrado
+./archiv -d texto.txt.cipher texto.txt.key  # decifra de volta
 ./archiv -c texto.txt senha  # printa na tela cifrado com a senha
 ```
 
