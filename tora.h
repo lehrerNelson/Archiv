@@ -1,4 +1,4 @@
-/* Gerado por tools/gerar_tora.py - nao editar.
+/* Gerado por tools/gerar_tora.c - nao editar.
  * Westminster Leningrad Codex via Open Scriptures Hebrew Bible.
  * 304850 letras (ELS conta so letras), 267753 pontos nikud/dagesh.
  * SHA-256 das letras UTF-8: fe3d9223501d3af19a5e7208835b213dac833192b00354fe741d882dc9d42b8e */

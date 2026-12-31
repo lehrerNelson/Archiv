@@ -1,6 +1,6 @@
 # Archiv
 
-`archiv` é uma implementação do utilitário `touch` escrita em C, em [`archiv.c`](archiv.c), com as letras da Torá embutidas em [`tora.h`](tora.h) (gerado por [`tools/gerar_tora.py`](tools/gerar_tora.py)).
+`archiv` é uma implementação do utilitário `touch` escrita em C, em [`archiv.c`](archiv.c), com as letras da Torá embutidas em [`tora.h`](tora.h) (gerado por [`tools/gerar_tora.c`](tools/gerar_tora.c)).
 
 Por padrão, ele cria arquivos vazios, se ainda não existirem, e atualiza os horários de acesso e de modificação de arquivos existentes. Além do touch, ele tem um modo de união de arquivos, um poema que pode ser impresso ou inserido em arquivos e uma página de manual embutida.
 

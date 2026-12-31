@@ -1,1 +1,30 @@
-{"name":"Gerar tora.h","on":{"workflow_dispatch":{}},"permissions":{"contents":"write"},"jobs":{"gerar":{"runs-on":"ubuntu-latest","steps":[{"uses":"actions/checkout@v4"},{"name":"Gerar letras","run":"python3 tools/gerar_tora.py"},{"name":"Commitar tora.h","run":"git config user.name Nelson && git config user.email nelson.leme@pucpr.edu.br && git add tora.h && (git diff --cached --quiet || git commit -m Nelson) && git push"}]}}}
+name: Gerar tora.h
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar letras
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra \
+              -o tools/gerar_tora tools/gerar_tora.c
+          mkdir -p /tmp/wlc
+          for livro in Gen Exod Lev Num Deut; do
+              curl -fsSL \
+                  "https://raw.githubusercontent.com/openscriptures/morphhb/master/wlc/$livro.xml" \
+                  -o "/tmp/wlc/$livro.xml"
+          done
+          tools/gerar_tora \
+              /tmp/wlc/Gen.xml /tmp/wlc/Exod.xml /tmp/wlc/Lev.xml \
+              /tmp/wlc/Num.xml /tmp/wlc/Deut.xml
+      - name: Commitar tora.h
+        run: |
+          git config user.name Nelson
+          git config user.email nelson.leme@pucpr.edu.br
+          git add tora.h
+          git diff --cached --quiet || git commit -m Nelson
+          git push

@@ -13,29 +13,17 @@ jobs:
       - name: Compilar e testar
         run: |
           cc -std=c11 -Wall -Wextra -Werror -O2 -o archiv archiv.c
+          cc -std=c11 -Wall -Wextra -Werror -O2 \
+              -o /tmp/teste_tora tools/teste_tora.c
           ./archiv --version
           ./archiv --help | grep -q -- '--tora SKIP'
           ./archiv -t 50 > /tmp/only.txt
+          /tmp/teste_tora grade /tmp/only.txt
           ./archiv --tora=-50 /tmp/saida.txt > /tmp/stdout.txt
           test ! -s /tmp/stdout.txt
+          /tmp/teste_tora skip /tmp/saida.txt
           ./archiv --tora 50 --all > /tmp/all.txt
-          python3 - <<'PY'
-          import pathlib
-          def letras(p):
-              t = pathlib.Path(p).read_text(encoding='utf-8')
-              return t, [c for c in t if 0x5d0 <= ord(c) <= 0x5ea], [c for c in t if 0x5b0 <= ord(c) <= 0x5c7]
-          t, l, p = letras('/tmp/only.txt')
-          assert len(l) == 6097 and l[0] == '\u05d1', (len(l), l[:3])
-          assert len(p) == 0, len(p)  # sem nikud
-          assert chr(27) not in t
-          assert all(sum(1 for c in linha if 0x5d0 <= ord(c) <= 0x5ea or c == ' ') == 30 for linha in t.splitlines())
-          t, l, p = letras('/tmp/saida.txt')
-          assert len(l) == 6097 and len(p) == 0, (len(l), len(p))
-          t, l, p = letras('/tmp/all.txt')
-          assert len(l) == 304850, len(l)
-          assert ''.join(l[:6]) == '\u05d1\u05e8\u05d0\u05e9\u05d9\u05ea'
-          assert len(p) == 0, len(p)
-          PY
+          /tmp/teste_tora todas /tmp/all.txt
           printf 'anterior' > /tmp/texto.txt
           ./archiv -it 50 /tmp/texto.txt
           head -1 /tmp/texto.txt | grep -qx anterior
@@ -49,11 +37,5 @@ jobs:
           if [ "$(uname)" = Linux ]; then
             script -qec './archiv -t 50' /tmp/tty.txt > /dev/null
             grep -q 'Tora: 6097/6097 (100%)' /tmp/tty.txt
-            python3 - <<'PY'
-          import pathlib
-          t = pathlib.Path('/tmp/tty.txt').read_text(encoding='utf-8', errors='replace')
-          assert chr(27) + '[s' not in t and t.rindex('Tora:') < min(i for i, c in enumerate(t) if 0x5d0 <= ord(c) <= 0x5ea)
-          assert chr(27) + '[1;43;30m' in t
-          assert sum(1 for c in t if 1456 <= ord(c) <= 1479) == 0
-          PY
+            /tmp/teste_tora tty /tmp/tty.txt
           fi
